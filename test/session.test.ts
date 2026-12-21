@@ -106,7 +106,7 @@ test("two interruptions in a row both reach the next turn; one abort is enough",
 
 test("interrupted just as the turn ends: before it is complete, and just after", async () => {
   const llm = new ScriptLlm([
-    { text: "Your savings are fifteen thousand.", finishDelayMs: 120 },
+    { text: "Your savings are fifteen thousand.", finishDelayMs: 400 },
     { text: "Yes?" },
     { text: "Anything else?" },
   ]);
@@ -116,8 +116,7 @@ test("interrupted just as the turn ends: before it is complete, and just after",
   c.interrupt("Your savings are fifteen thousand.");
   await waitFor(() => llm.aborts === 1, 1000, "abort");
   c.say("Okay");
-  await waitFor(() => c.transport.spoken().includes("Yes?"), 1000, "reply");
-  await sleep(30);
+  await waitFor(() => c.transport.spoken().includes("Yes?") && !c.session.busy, 1000, "reply complete");
   // The second reply completed; now the caller talks over its last word.
   c.interrupt("Yes");
   c.say("Thanks");

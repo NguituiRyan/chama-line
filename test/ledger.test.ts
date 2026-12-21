@@ -63,7 +63,17 @@ test("payments: M-Pesa code validation, duplicates, oldest month first", () => {
   assert.equal(c.month, "2026-11");
   assert.equal(c.status, "pending");
   assert.throws(() => l.recordPayment("mutua", 5000, "TK4X7Q2PZ9"), /already recorded/);
+  // Pending is not paid: arrears and this month's "paid" move only when the treasurer confirms.
+  assert.equal(l.arrears("mutua").amount, 10_000);
+  const second = l.recordPayment("mutua", 5000, "TK4X7Q2PZ8");
+  assert.equal(second.month, "2026-12", "a second reported payment covers the next unpaid month");
+  l.confirmPayment(c.id);
   assert.equal(l.arrears("mutua").amount, 5_000);
+  const w = l.recordPayment("wanjiru", 2000, "TA1B2C3D4E");
+  assert.equal(l.currentMonthPaid("wanjiru"), 0);
+  assert.equal(l.statement("wanjiru").thisMonth.reportedAwaitingConfirmation.kes, 2000);
+  l.confirmPayment(w.id);
+  assert.equal(l.currentMonthPaid("wanjiru"), 2000);
 });
 
 test("speech-friendly name lookup", () => {

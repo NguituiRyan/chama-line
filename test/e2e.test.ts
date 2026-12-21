@@ -13,7 +13,8 @@ import { Telephony } from "../src/telephony.ts";
 
 const clock = () => new Date("2027-01-12T09:00:00Z");
 const telephony = new Telephony();
-const app = createApp({ makeLedger: () => createDemoLedger(clock), llm: new ScriptedLlm(1), telephony });
+// Goodbyes are timed from an estimate of speaking time; keep it short here.
+const app = createApp({ makeLedger: () => createDemoLedger(clock), llm: new ScriptedLlm(1), telephony, idle: { nudgeMs: 0, hangupMs: 0, msPerChar: 5 } });
 /** Each demo page has its own books. */
 const bookFor = (pageId: string) => app.books.get(`page:${pageId}`);
 let base = "";
@@ -177,15 +178,14 @@ test("loan with a live guarantor call: the guarantor's yes reaches the borrower'
   assert.match(await guarantor.reply(), /Wanjiru has asked to borrow thirty thousand shillings over 3 months.*Do you accept/);
   guarantor.say("yes I accept");
 
-  const update = await member.replyMatching(/^Update:/);
+  // The guarantor's call ends itself after saying goodbye; only then does the borrower's call speak.
+  await guarantor.until((m) => m.type === "end");
+  const update = await member.replyMatching(/^Good news!/);
   assert.match(update, /Akinyi has just accepted/i);
   const ledger = bookFor("page-two");
   const loan = ledger.loans.find((l) => l.memberId === "wanjiru")!;
   assert.equal(loan.status, "awaiting_treasurer");
   assert.ok(ledger.notices.some((n) => /Akinyi/.test(n.text) && /accept/i.test(n.text)));
-
-  // The guarantor's call ends itself after saying goodbye.
-  await guarantor.until((m) => m.type === "end");
   member.ws.close();
 });
 
@@ -205,7 +205,7 @@ test("a guarantor who never picks up is reported back to the borrower", async ()
   await member.reply();
   const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-three");
   telephony.finishSim(ring.call.simCallId, "no-answer");
-  assert.match(await member.replyMatching(/^Update:/), /Fatuma did not pick up/);
+  assert.match(await member.replyMatching(/^I've just heard back/), /Fatuma did not pick up/);
   member.ws.close();
 });
 

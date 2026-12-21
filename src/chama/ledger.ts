@@ -226,15 +226,19 @@ export class Ledger {
     return this.contributions.filter((c) => c.memberId === memberId && c.status === "pending");
   }
 
-  /** Months before the current one that are not fully paid (confirmed or pending both count as paid for arrears). */
-  arrears(memberId: string): { months: string[]; amount: number } {
+  /**
+   * Months before the current one that are not fully paid. Only confirmed money counts: a payment
+   * reported by phone is pending until the treasurer finds it in the M-Pesa statement.
+   * `countPending` is for allocating a new payment, so two reported payments cover two months.
+   */
+  arrears(memberId: string, countPending = false): { months: string[]; amount: number } {
     const m = this.member(memberId);
     const start = m.joinedMonth > this.rules.startMonth ? m.joinedMonth : this.rules.startMonth;
     const last = addMonths(this.currentMonth(), -1);
     if (last < start) return { months: [], amount: 0 };
     const due = monthsBetween(start, last);
     const paidByMonth = new Map<string, number>();
-    for (const c of this.contributions.filter((x) => x.memberId === memberId)) {
+    for (const c of this.contributions.filter((x) => x.memberId === memberId && (countPending || x.status === "confirmed"))) {
       paidByMonth.set(c.month, (paidByMonth.get(c.month) ?? 0) + c.amount);
     }
     const months = due.filter((k) => (paidByMonth.get(k) ?? 0) < this.rules.monthlyContribution);
@@ -242,9 +246,10 @@ export class Ledger {
     return { months, amount };
   }
 
-  currentMonthPaid(memberId: string): number {
+  /** Confirmed money for this month (pending payments are not paid yet). */
+  currentMonthPaid(memberId: string, status: Contribution["status"] = "confirmed"): number {
     const k = this.currentMonth();
-    return this.contributions.filter((c) => c.memberId === memberId && c.month === k).reduce((s, c) => s + c.amount, 0);
+    return this.contributions.filter((c) => c.memberId === memberId && c.month === k && c.status === status).reduce((s, c) => s + c.amount, 0);
   }
 
   activeLoan(memberId: string): Loan | undefined {
@@ -294,6 +299,7 @@ export class Ledger {
         month: { key: cur, en: monthName(cur, "en"), sw: monthName(cur, "sw") },
         due: money(this.rules.monthlyContribution),
         paid: money(paidThisMonth),
+        reportedAwaitingConfirmation: money(this.currentMonthPaid(memberId, "pending")),
         outstanding: money(Math.max(0, this.rules.monthlyContribution - paidThisMonth)),
         dueBy: meeting,
       },
@@ -326,7 +332,7 @@ export class Ledger {
       throw new LedgerError("bad_amount", "Amount must be between 1 and 500,000 shillings");
     }
     // Apply to the oldest unpaid month first, then the current month, then advance months.
-    const arrears = this.arrears(memberId).months;
+    const arrears = this.arrears(memberId, true).months;
     const target = arrears[0] ?? this.currentMonth();
     const c: Contribution = {
       id: newId("pay"),
@@ -420,6 +426,14 @@ export class Ledger {
     this.loans.push(loan);
     this.emit({ kind: "loan", loan });
     return loan;
+  }
+
+  /** Removes a request that never reached its guarantor, so it can't block the member's next try. */
+  withdrawLoan(id: string) {
+    const loan = this.loan(id);
+    if (loan.status !== "awaiting_guarantor") throw new LedgerError("already_decided", `Loan is ${loan.status.replace(/_/g, " ")}`);
+    this.loans = this.loans.filter((l) => l.id !== id);
+    this.emit({ kind: "loan", loan: { ...loan, status: "declined" } });
   }
 
   loan(id: string): Loan {

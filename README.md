@@ -29,12 +29,12 @@ You don't need an account. The demo chama, *Tujenge Pamoja Chama*, has 15 fictio
 8. Akinyi's call ends, and **Wanjiru's call hears the answer straight away**. The loan appears in **The chama's books, live** as *awaiting treasurer*. Press **Approve as treasurer**.
 
 More to try:
-- **Kiswahili:** pick **Mutua Kilonzo** (PIN 1357), or say *"Tuongee Kiswahili"* at any point. Chama Line switches its voice and its speech recognition.
+- **Kiswahili:** pick **Mutua Kilonzo** (PIN 1357), or say *"Tuongee Kiswahili"* at any point. Chama Line switches its speech recognition and its spoken language to Kiswahili (sw-KE). For now both languages use the same ElevenLabs voice; choosing a separate Kiswahili voice is a go-live step (GO-LIVE.md).
 - **Report a payment:** *"I've paid 5,000, the code is TK4X7Q2PZ9."* Chama Line spells the code back, applies it to the oldest unpaid month, and asks the treasurer to confirm it.
 - **Interrupt it:** start talking while it speaks. It stops mid-sentence and listens.
 - **Payment reminder:** in the books, press **Remind** next to Mutua. Chama Line phones him (the second phone rings), reads his arrears kindly, and records a promise to pay.
 - **Wrong PIN three times:** the call locks and the treasurer is alerted.
-- **Speed:** each reply in the live call feed shows how long the caller waited for the first word.
+- **Speed:** with Claude, each reply in the live call feed shows our server's time from receiving the caller's words to sending the first word back (phone speech recognition and the voice add to this). The offline brain shows no timing.
 
 ### Option B: call the number
 
@@ -81,7 +81,7 @@ flowchart LR
 | `record_payment` | member, reminder | logs an M-Pesa contribution (code validated, duplicates refused) as *pending* for the treasurer |
 | `check_loan_eligibility` | member | applies the chama's loan rules, returns repayment and cover |
 | `request_loan` | member | creates the loan and **phones the guarantor now** |
-| `get_loan_request` / `record_guarantor_decision` | guarantor | reads the request, records accept / decline / undecided, informs the borrower's live call |
+| `get_loan_request` / `record_guarantor_decision` | guarantor | reads the request, records accept / decline / undecided, and tells the borrower's live call as soon as the guarantor's call ends (so two voices never overlap) |
 | `record_promise` | reminder | "I'll pay on Friday" goes to the treasurer |
 | `notify_treasurer`, `switch_language`, `end_call` | all | hand-off, language, a polite hang-up |
 

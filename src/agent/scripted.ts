@@ -101,6 +101,28 @@ const pinIn = (t: string) => {
 const mpesaIn = (t: string) => t.toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(/\s+/).find((w) => /^[A-Z][A-Z0-9]{9}$/.test(w) && /\d/.test(w)) ?? null;
 
 const say = (lang: Lang, en: string, sw: string) => (lang === "sw" ? sw : en);
+
+/** Short "let me check" lines, varied so the offline brain doesn't repeat itself word for word. */
+const FILLERS: Array<[string, string]> = [
+  ["One moment.", "Dakika moja."],
+  ["Sawa, let me check.", "Sawa, ngoja niangalie."],
+  ["Just a second.", "Subiri kidogo."],
+  ["Let me look that up.", "Wacha nitazame."],
+];
+const filler = (req: LlmRequest, lang: Lang) => {
+  const [en, sw] = FILLERS[req.messages.filter((x) => x.role === "assistant").length % FILLERS.length]!;
+  return say(lang, en, sw);
+};
+
+/** News from the other call, said the way a person would pass it on. */
+function eventLine(ev: string, lang: Lang): string {
+  const news = ev.replace(/\s*Offer to try another guarantor or a smaller amount\.?/, "").trim();
+  const lead = /\baccepted\b/.test(ev) ? say(lang, "Good news! ", "Habari njema! ") : say(lang, "I've just heard back. ", "Nimepata jibu. ");
+  const next = /\bdeclined\b/.test(ev)
+    ? say(lang, " Would you like to try another guarantor, or a smaller amount?", " Ungependa kujaribu mdhamini mwingine, au kiasi kidogo?")
+    : say(lang, " Is there anything else I can help with?", " Kuna jingine nikusaidie?");
+  return lead + news + next;
+}
 const m = (o: unknown, lang: Lang) => (o as { en: string; sw: string })[lang];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -180,7 +202,7 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
   const t = raw.toLowerCase();
   const verified = toolResults(req.messages, "identify_member").some((r) => r.verified);
   const event = raw.match(/<system_event>([\s\S]*?)<\/system_event>/);
-  if (event) return { text: say(lang, `Update: ${event[1]}`, `Habari mpya: ${event[1]}`) };
+  if (event) return { text: eventLine(event[1]!, lang) };
 
   if (/\b(kiswahili|swahili)\b/.test(t) && lang === "en") return { text: "Sawa.", tool: { name: "switch_language", input: { language: "sw" } } };
   if (/\benglish\b/.test(t) && lang === "sw") return { text: "Okay.", tool: { name: "switch_language", input: { language: "en" } } };
@@ -190,7 +212,7 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
 
   const pin = pinIn(raw.replace(/\[caller typed on the keypad: ([\d ]+)\]/i, "$1"));
   if (!verified) {
-    if (pin) return { text: say(lang, "One moment.", "Dakika moja."), tool: { name: "identify_member", input: { pin } } };
+    if (pin) return { text: filler(req, lang), tool: { name: "identify_member", input: { pin } } };
     if (role === "guarantor") return { text: say(lang, "Thank you. This is about a loan guarantee, so first, please tell me your four-digit chama PIN.", "Asante. Hii ni kuhusu udhamini wa mkopo, kwa hivyo kwanza niambie PIN yako ya tarakimu nne.") };
     return { text: say(lang, "Please tell me your four-digit chama PIN.", "Tafadhali niambie PIN yako ya tarakimu nne.") };
   }
@@ -205,10 +227,18 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
   const code = mpesaIn(raw);
   const amount = parseAmount(raw);
   if (code) return { text: say(lang, "Let me record that.", "Wacha nirekodi."), tool: { name: "record_payment", input: { amount: amount ?? 5000, mpesa_code: code } } };
-  if (/(paid|sent|nimetuma|nimelipa|lipa)/.test(t)) return { text: say(lang, "Please read me the M-Pesa code from your SMS.", "Tafadhali nisomee namba ya muamala ya M-Pesa kwenye SMS.") };
+  // A promise ("Nitalipa Ijumaa hii", "I'll pay on Friday") is not a payment: check it first.
+  const promise = /\b(will pay|i'?ll pay|nitalipa|nitatuma|friday|ijumaa|next week|wiki ijayo|tomorrow|kesho)\b/.test(t);
+  if (role === "reminder" && promise) {
+    const owed = toolResults(req.messages, "get_statement").pop() as { arrears?: { kes: number } } | undefined;
+    return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: raw.slice(0, 40) } } };
+  }
+  if (!promise && /\b(paid|sent|already paid|nimetuma|nimelipa|nililipa|nimeshalipa|nimeshatuma)\b/.test(t)) {
+    return { text: say(lang, "Please read me the M-Pesa code from your SMS.", "Tafadhali nisomee namba ya muamala ya M-Pesa kwenye SMS.") };
+  }
 
   if (role === "reminder") {
-    if (/(will pay|nitalipa|friday|ijumaa|next week|wiki ijayo|tomorrow|kesho|by )/.test(t)) {
+    if (/\bby\b/.test(t)) {
       const owed = toolResults(req.messages, "get_statement").pop() as { arrears?: { kes: number } } | undefined;
       return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: raw.slice(0, 40) } } };
     }
@@ -223,11 +253,11 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
     return { text: say(lang, "Sawa.", "Sawa."), tool: { name: "request_loan", input: { amount: input?.amount ?? 10_000, months: input?.months ?? 3, guarantor_name: name } } };
   }
   if (/(loan|mkopo|borrow|kopa)/.test(t)) {
-    if (amount) return { text: say(lang, "Let me check that for you.", "Wacha niangalie."), tool: { name: "check_loan_eligibility", input: { amount, months: parseMonths(raw) ?? 3 } } };
+    if (amount) return { text: filler(req, lang), tool: { name: "check_loan_eligibility", input: { amount, months: parseMonths(raw) ?? 3 } } };
     return { text: say(lang, "How much would you like to borrow, and over how many months?", "Ungependa kukopa pesa ngapi, na kwa miezi mingapi?") };
   }
   if (/(balance|statement|owe|how much|salio|deni|savings|akiba|contribution|mchango)/.test(t)) {
-    return { text: say(lang, "Let me check.", "Wacha niangalie."), tool: { name: "get_statement", input: {} } };
+    return { text: filler(req, lang), tool: { name: "get_statement", input: {} } };
   }
   if (/(treasurer|person|human|mtu|mweka hazina)/.test(t)) {
     return { text: "", tool: { name: "notify_treasurer", input: { message: `Caller asked to speak to a person: "${raw.slice(0, 120)}"` } } };

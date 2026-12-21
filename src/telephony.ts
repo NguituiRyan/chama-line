@@ -93,6 +93,10 @@ export class Telephony {
       statusCallbackEvent: ["completed"],
       statusCallbackMethod: "POST",
     });
+    // The page's browser phone gets a bare incoming call; tell it who is calling and why.
+    if (route.kind === "client") {
+      bus.emit({ type: "call-ringing", pageId: route.identity.replace(/^web-/, ""), callSid: created.sid, role: call.role, memberId: call.params.memberId, lang: call.lang, label: call.label });
+    }
     return { id: created.sid, mode: "twilio" };
   }
 

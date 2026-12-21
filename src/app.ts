@@ -74,6 +74,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
   const perIpCallLimit = limiter(4);
   const simIpLimit = limiter(40);
   const tokenLimit = limiter(60);
+  const reminderLimit = limiter(12);
 
   // ------------------------------------------------------------------ demo API
 
@@ -187,21 +188,21 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
     }
   });
 
-  /** Treasurer button: Chama Line phones a member who is behind. */
+  /** Treasurer button: Chama Line phones a member who is behind. It rings the requesting page's own phone 2, nothing else. */
   app.post("/api/reminder", async (req, res) => {
     const member = ledger.members.find((m) => m.id === String(req.body?.memberId ?? ""));
     if (!member) return void res.status(400).json({ error: "Unknown member" });
-    const route = parseRoute(String(req.body?.route ?? ""));
-    if (route.kind === "none") return void res.status(400).json({ error: "Choose where the reminder should ring" });
-    if (route.kind === "phone") {
-      const problem = phoneAllowed(req, route.number);
-      if (problem) return void res.status(400).json({ error: problem });
-    }
+    const pageId = String(req.body?.pageId ?? "");
+    if (!/^[\w-]{6,64}$/.test(pageId)) return void res.status(400).json({ error: "pageId required" });
+    const asked = parseRoute(String(req.body?.route ?? ""));
+    const route =
+      asked.kind === "client" && asked.identity === `web-${pageId}` && browserCallingEnabled() ? asked : ({ kind: "sim", pageId } as const);
+    if (!reminderLimit(clientIp(req)) || !reminderLimit(`page:${pageId}`)) return void res.status(429).json({ error: "That's a lot of reminders. Try again in a while." });
     try {
       const placed = await telephony.placeCall({
         role: "reminder",
         route,
-        params: { memberId: member.id, route: routeToString(route), book: bookOf(req) },
+        params: { memberId: member.id, route: routeToString(route), book: pageBook(pageId) },
         label: `Chama Line reminder to ${member.name}`,
         greeting: reminderGreeting(member, ledger.rules.name),
         lang: member.lang,
@@ -267,6 +268,14 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   app.post("/twiml/fallback", (_req, res) => {
     res.type("text/xml").send(sayTwiml("Sorry, Chama Line is having trouble right now. Please try again in a few minutes."));
+  });
+
+  // Anything else: the styled 404 page (with the footer), or JSON for API calls.
+  app.use((req, res) => {
+    if (req.path.startsWith("/api/") || req.path.startsWith("/twiml/")) return void res.status(404).json({ error: "Not found" });
+    res.status(404).sendFile(path.join(deps.publicDir ?? path.resolve(here, "../public"), "404.html"), (err) => {
+      if (err && !res.headersSent) res.status(404).type("text/plain").send("Not found");
+    });
   });
 
   // ------------------------------------------------------------------ sockets
@@ -442,7 +451,7 @@ function onOutcome(ledger: Ledger, params: Record<string, string>, outcome: Call
     ledger.noticeToTreasurer(`${what} about ${borrower.firstName}'s loan request. The request stays open; please follow up.`);
     const watchers = registry.watching(loan.id);
     for (const call of watchers) call.injectEvent(`${what}. The loan request is saved and the treasurer will follow up with ${g.firstName}.`);
-    if (!watchers.length) ledger.noticeToTreasurer(`SMS to ${borrower.name}: we could not reach ${g.firstName} yet. Your loan request is saved.`);
+    if (!watchers.length) ledger.noticeToTreasurer(`Message for ${borrower.name} (by SMS in a real chama; not sent in this demo): we could not reach ${g.firstName} yet. Your loan request is saved.`);
     return;
   }
   if (params.role === "reminder" && params.memberId && outcome !== "completed") {

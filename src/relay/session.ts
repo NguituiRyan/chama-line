@@ -7,7 +7,7 @@ import { SHARED_BOOK, validBook, type Books } from "../chama/books.ts";
 import type { Ledger } from "../chama/ledger.ts";
 import type { Lang } from "../chama/money.ts";
 import { config } from "../config.ts";
-import { bus, type CallRole, type Channel } from "../events.ts";
+import { bus, maskNumber, type CallRole, type Channel, type LiveEvent } from "../events.ts";
 import { isAbort, type ContentBlockParam, type Llm, type LlmResult, type LlmStream, type MessageParam, type ToolResultBlockParam, type ToolUseBlock } from "../agent/llm.ts";
 import { SYSTEM_PROMPTS } from "../agent/prompts.ts";
 import { runTool, toolsFor } from "../agent/tools.ts";
@@ -99,9 +99,15 @@ export class RelaySession implements SessionApi {
   private idleStage: 0 | 1 = 0;
   private endTimer: NodeJS.Timeout | null = null;
   private readonly idle: IdleOptions;
+  private afterCallFns: Array<() => void> = [];
 
   constructor(private deps: SessionDeps) {
     this.idle = deps.idle ?? (deps.channel === "sim" && !config.idle.sim ? { ...config.idle, nudgeMs: 0 } : config.idle);
+  }
+
+  /** True while a reply is being written or its tools are running. */
+  get busy(): boolean {
+    return this.running;
   }
 
   /** Timers this call still holds (for leak tests). */
@@ -131,7 +137,7 @@ export class RelaySession implements SessionApi {
         if (!text) return;
         this.callerActive();
         const said = text.length > MAX_PROMPT_CHARS ? `${text.slice(0, MAX_PROMPT_CHARS)} [the rest of this very long turn was cut off]` : text;
-        bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: said, lang: msg.lang });
+        this.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: said, lang: msg.lang });
         this.promptAt = performance.now();
         this.pending.push({ type: "text", text: said });
         return void this.kick(true);
@@ -164,7 +170,7 @@ export class RelaySession implements SessionApi {
           const digits = this.dtmf.replace(/#$/, "");
           this.dtmf = "";
           if (!digits || this.ended) return;
-          bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: `[keypad ${"•".repeat(digits.length)}]` });
+          this.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: `[keypad ${"•".repeat(digits.length)}]` });
           this.promptAt = performance.now();
           this.pending.push({ type: "text", text: `[Caller typed on the keypad: ${digits.split("").join(" ")}]` });
           void this.kick(true);
@@ -209,18 +215,18 @@ export class RelaySession implements SessionApi {
     };
     registry.add({ ctx: this.ctx, injectEvent: (t) => this.injectEvent(t) });
     const who = expected ?? callerId;
-    bus.emit({
+    this.emit({
       type: "call",
       callId: this.ctx.callId,
       state: "started",
       role,
       channel: this.ctx.channel,
       direction: role === "member" ? "inbound" : "outbound",
-      label: who ? `${ledger.member(who).name}${role === "member" ? "" : ` (${role})`}` : msg.from || "Unknown caller",
+      label: who ? `${ledger.member(who).name}${role === "member" ? "" : ` (${role})`}` : maskNumber(msg.from) || "Unknown caller",
       owner: this.owner(),
     });
     if (this.ctx.greeting) {
-      bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: this.ctx.greeting, lang });
+      this.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: this.ctx.greeting, lang });
       // Twilio (or the simulator) speaks the greeting as the call connects.
       this.voiceQueued(this.ctx.greeting);
     }
@@ -251,7 +257,7 @@ export class RelaySession implements SessionApi {
     this.ctx.lang = lang;
     const code = config.voice[lang].code;
     this.deps.transport.send({ type: "language", ttsLanguage: code, transcriptionLanguage: code });
-    bus.emit({ type: "lang", callId: this.ctx.callId, lang });
+    this.emit({ type: "lang", callId: this.ctx.callId, lang });
   }
 
   close() {
@@ -262,7 +268,8 @@ export class RelaySession implements SessionApi {
     this.dtmfTimer = this.idleTimer = this.endTimer = null;
     if (this.ctx) {
       registry.remove(this.ctx.callId);
-      bus.emit({
+      for (const fn of this.afterCallFns.splice(0)) fn();
+      this.emit({
         type: "call",
         callId: this.ctx.callId,
         state: "ended",
@@ -273,6 +280,25 @@ export class RelaySession implements SessionApi {
         owner: this.owner(),
       });
     }
+  }
+
+  afterCall(fn: () => void, maxWaitMs = 90_000) {
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const timer = setTimeout(once, maxWaitMs);
+    timer.unref?.();
+    if (this.ended) return once();
+    this.afterCallFns.push(once);
+  }
+
+  /** Every event about this call carries its page, so only that page sees the details. */
+  private emit(e: LiveEvent) {
+    bus.emit({ ...e, owner: this.owner() } as LiveEvent);
   }
 
   /** The demo page this call belongs to, so each visitor sees their own calls. */
@@ -485,7 +511,7 @@ export class RelaySession implements SessionApi {
       const results: ToolResultBlockParam[] = await Promise.all(
         toolUses.map(async (tu) => {
           const r = await runTool(tu.name, tu.input, { ledger: this.ledger, telephony: this.deps.telephony, session: this });
-          bus.emit({ type: "tool", callId: this.ctx.callId, name: tu.name, ok: r.ok, summary: r.summary });
+          this.emit({ type: "tool", callId: this.ctx.callId, name: tu.name, ok: r.ok, summary: r.summary });
           return { type: "tool_result", tool_use_id: tu.id, content: r.content, ...(r.ok ? {} : { is_error: true }) } as ToolResultBlockParam;
         }),
       );
@@ -536,6 +562,6 @@ export class RelaySession implements SessionApi {
   private flushTranscript(text: string, interrupted: boolean, firstWordMs?: number) {
     const t = text.trim();
     if (!t) return;
-    bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: interrupted ? `${t} …` : t, lang: this.ctx.lang, ...(firstWordMs ? { firstWordMs } : {}) });
+    this.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: interrupted ? `${t} …` : t, lang: this.ctx.lang, ...(firstWordMs ? { firstWordMs } : {}) });
   }
 }

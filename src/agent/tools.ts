@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Ledger, Member } from "../chama/ledger.ts";
 import { LedgerError, monthName } from "../chama/ledger.ts";
 import { money, type Lang } from "../chama/money.ts";
-import type { CallRole } from "../events.ts";
+import { maskNumber, type CallRole } from "../events.ts";
 import type { CallContext, SessionApi } from "../relay/context.ts";
 import { registry } from "../relay/registry.ts";
 import { routeToString, type Telephony } from "../telephony.ts";
@@ -251,6 +251,17 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
     if (found.length === 0) return { created: false, reason: "guarantor_not_found", members: ledger.members.map((m) => m.name) };
     if (found.length > 1) return { created: false, reason: "ambiguous_guarantor", candidates: found.map((m) => m.name) };
     const g = found[0]!;
+    if (session.ctx.route.kind === "none") {
+      // Nowhere to ring the guarantor on this call (e.g. a phone caller: the seeded members' numbers are fictional).
+      // Don't leave a loan stuck "awaiting guarantor"; say so honestly.
+      const e = ledger.eligibility(borrower.id, amount, Math.round(months));
+      if (!e.eligible) throw new LedgerError("not_eligible", `Not eligible: ${e.reasons.join("; ")}`);
+      return {
+        created: false,
+        reason: "guarantor_unreachable_on_this_line",
+        say: `Explain honestly that on this line you cannot phone ${g.firstName} to ask, so the loan has not been requested yet. Offer to pass the request to the treasurer with notify_treasurer, and mention that on the Chama Line web page a second phone rings as the guarantor.`,
+      };
+    }
     const loan = ledger.requestLoan(borrower.id, amount, Math.round(months), g.id, "voice");
     session.ctx.watchingLoans.add(loan.id);
     const totals = ledger.loanTotals(loan);
@@ -273,16 +284,22 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
     } catch (err) {
       calling = false;
       reason = err instanceof Error ? err.message : "failed";
-      ledger.noticeToTreasurer(`Could not phone ${g.name} about ${borrower.firstName}'s loan (${reason}). Please follow up.`);
+      // No call, no request: a loan left "awaiting guarantor" would block the member's next try.
+      session.ctx.watchingLoans.delete(loan.id);
+      ledger.withdrawLoan(loan.id);
+      ledger.noticeToTreasurer(`Could not phone ${g.name} about ${borrower.firstName}'s loan request (${reason}), so it was not saved. ${borrower.firstName} may ask you directly.`);
+      return {
+        created: false,
+        reason: "could_not_call_guarantor",
+        say: `Explain you could not reach ${g.firstName} by phone just now, so the loan has not been requested. They can try again in a few minutes, or you can pass it to the treasurer with notify_treasurer.`,
+      };
     }
     return {
       created: true,
       loanStatus: "waiting for guarantor",
       guarantor: { firstName: g.firstName, fullName: g.name },
       calling,
-      ...(calling
-        ? { say: `Tell the member you are calling ${g.firstName} now and they can stay on the line.` }
-        : { say: `Explain you could not reach ${g.firstName} by phone right now; the request is saved and the treasurer will follow up.`, reason }),
+      say: `Tell the member you are calling ${g.firstName} now and they can stay on the line.`,
       amount: money(loan.amount),
       months: loan.months,
       monthlyRepayment: money(totals.monthly),
@@ -343,12 +360,26 @@ const recordDecision: ToolSpec<z.ZodObject<{ decision: z.ZodEnum<{ accept: "acce
     const loan = env.ledger.loan(loanId);
     const borrower = env.ledger.member(loan.memberId);
     const amount = `${loan.amount.toLocaleString()} shillings`;
+    /**
+     * The borrower is on hold on another call. Their news waits until this call has ended,
+     * so the borrower's Chama Line never speaks over the guarantor's.
+     */
+    const tellBorrower = (live: string, message: string) => {
+      const waiting = registry.watching(loan.id).length > 0;
+      env.session.afterCall(() => {
+        const watchers = registry.watching(loan.id);
+        for (const call of watchers) call.injectEvent(live);
+        if (!watchers.length) env.ledger.noticeToTreasurer(`Message for ${borrower.name} (by SMS in a real chama; not sent in this demo): ${message}`);
+      });
+      return waiting ? `on their call, as soon as this call ends` : "the treasurer will let them know";
+    };
     if (decision === "undecided") {
       env.ledger.noticeToTreasurer(`${g.name} wants time to think about guaranteeing ${borrower.name}'s loan of ${amount}.${note ? ` Note: ${note}` : ""}`);
-      for (const call of registry.watching(loan.id)) {
-        call.injectEvent(`${g.firstName} answered but wants time to think before guaranteeing the loan. The request stays open and the treasurer will follow up.${note ? ` ${g.firstName} said: ${note}` : ""}`);
-      }
-      return { recorded: true, decision };
+      const informed = tellBorrower(
+        `${g.firstName} answered but wants time to think before guaranteeing the loan. The request stays open and the treasurer will follow up.${note ? ` ${g.firstName} said: ${note}` : ""}`,
+        `${g.firstName} wants time to think about guaranteeing your loan.`,
+      );
+      return { recorded: true, decision, borrowerInformed: informed, say: "Thank them, say goodbye and end the call." };
     }
     env.ledger.guarantorDecision(loan.id, g.id, decision, note);
     env.ledger.noticeToTreasurer(
@@ -356,18 +387,13 @@ const recordDecision: ToolSpec<z.ZodObject<{ decision: z.ZodEnum<{ accept: "acce
         ? `${g.name} ACCEPTED to guarantee ${borrower.name}'s loan of ${amount}. Ready for your approval and disbursement.`
         : `${g.name} DECLINED to guarantee ${borrower.name}'s loan of ${amount}.${note ? ` Reason: ${note}` : ""}`,
     );
-    const watchers = registry.watching(loan.id);
-    for (const call of watchers) {
-      call.injectEvent(
-        decision === "accept"
-          ? `${g.firstName} has just ACCEPTED to guarantee the loan. It is now with the treasurer for final approval and disbursement to M-Pesa.`
-          : `${g.firstName} has DECLINED to guarantee the loan${note ? ` (reason: ${note})` : ""}. Offer to try another guarantor or a smaller amount.`,
-      );
-    }
-    if (!watchers.length) {
-      env.ledger.noticeToTreasurer(`SMS to ${borrower.name}: ${g.firstName} has ${decision === "accept" ? "accepted" : "declined"} to guarantee your loan.`);
-    }
-    return { recorded: true, decision, borrowerInformed: watchers.length > 0 ? "live on their call" : "by SMS" };
+    const informed = tellBorrower(
+      decision === "accept"
+        ? `${g.firstName} has just accepted to guarantee the loan. It is now with the treasurer for final approval and payment to M-Pesa.`
+        : `${g.firstName} has declined to guarantee the loan${note ? ` (reason: ${note})` : ""}. Offer to try another guarantor or a smaller amount.`,
+      `${g.firstName} has ${decision === "accept" ? "accepted" : "declined"} to guarantee your loan.`,
+    );
+    return { recorded: true, decision, borrowerInformed: informed, say: "Thank them, say goodbye and end the call." };
   },
   summary: (i) => `${i.decision}${i.note ? ` — ${i.note}` : ""}`,
 };
@@ -407,7 +433,7 @@ const notifyTreasurer: ToolSpec<z.ZodObject<{ message: z.ZodString }>> = {
   schema: z.object({ message: z.string().max(400) }),
   run({ message }, env) {
     const id = env.session.ctx.verifiedMemberId;
-    const who = id ? env.ledger.member(id).name : `an unverified caller (${env.session.ctx.from || "unknown number"})`;
+    const who = id ? env.ledger.member(id).name : `an unverified caller (${maskNumber(env.session.ctx.from) || "unknown number"})`;
     env.ledger.noticeToTreasurer(`From ${who} via Chama Line: ${message}`);
     return { sent: true };
   },

@@ -31,7 +31,8 @@ type LiveEvent =
   | { type: "tool"; callId: string; name: string; ok: boolean; summary: string }
   | { type: "lang"; callId: string; lang: string }
   | { type: "sim-incoming"; pageId: string; call: { simCallId: string; role: string; label: string; params: Record<string, string> } }
-  | { type: "sim-cancel"; pageId: string; simCallId: string };
+  | { type: "sim-cancel"; pageId: string; simCallId: string }
+  | { type: "call-ringing"; pageId: string; callSid: string; role: string; memberId?: string; lang: string; label: string };
 
 // ------------------------------------------------------------------ helpers
 
@@ -667,16 +668,20 @@ phone1.onEnded = () => {
 const phone2 = new PhoneUI($("phone2"), "Guarantor's phone");
 let pendingSim: { simCallId: string; role: string; label: string; params: Record<string, string> } | null = null;
 let pendingTwilio: Call | null = null;
+/** Who a real (Twilio) incoming call is for, pushed by the server as it dials; keyed by CallSid. */
+type RingInfo = { role: string; memberId?: string; lang: string; label: string };
+const ringInfo = new Map<string, RingInfo>();
 
-function calleeLines(role: string, memberId: string | undefined): string[] {
+function calleeLines(role: string, memberId: string | undefined, lang?: string): string[] {
   const m = memberCfg(memberId);
-  const pin = m ? m.pin.split("").join(" ") : "1 2 3 4";
+  const pin = m ? m.pin.split("").join(" ") : "(their PIN)";
+  const sw = (lang ?? m?.lang) === "sw";
   if (role === "reminder") {
-    return m?.lang === "sw"
+    return sw
       ? ["Ndiyo, ni mimi", `PIN yangu ni ${pin}`, "Nitalipa Ijumaa hii", `Nimeshalipa, namba ${mpesaCode()}`]
       : ["Yes, speaking", `My PIN is ${pin}`, "I'll pay on Friday", `I already paid, the code is ${mpesaCode()}`];
   }
-  return m?.lang === "sw"
+  return sw
     ? ["Ndiyo, ni mimi", `PIN yangu ni ${pin}`, "Ndiyo, nakubali", "Hapana, siwezi", "Nipe muda nifikirie"]
     : ["Yes, it's me", `My PIN is ${pin}`, "Yes, I accept", "No, I can't this time", "Let me think about it"];
 }
@@ -691,7 +696,7 @@ function renderPhone2() {
   }
 }
 
-function showRinging(label: string, role: string, memberId: string | undefined, onAnswer: () => void, onDecline: () => void) {
+function showRinging(label: string, role: string, memberId: string | undefined, onAnswer: () => void, onDecline: () => void, lang?: string) {
   phone2.setState("ringing");
   phone2.setSub(role === "reminder" ? "Payment reminder" : "Guarantor call");
   phone2.caption("Incoming call", label);
@@ -699,7 +704,7 @@ function showRinging(label: string, role: string, memberId: string | undefined, 
     h("button", { class: "btn call", type: "button", onclick: onAnswer }, "Answer"),
     h("button", { class: "btn hang", type: "button", onclick: onDecline }, "Decline"),
   );
-  phone2.setChips(`Then, as ${memberCfg(memberId)?.firstName ?? "them"}, say`, calleeLines(role, memberId), false);
+  phone2.setChips(`Then, as ${memberCfg(memberId)?.firstName ?? "them"}, say`, calleeLines(role, memberId, lang), false);
   ring(true);
   phone2.root.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -716,7 +721,7 @@ const phone2Sim = {
     if (phone2.state === "live" || phone2.state === "ringing") return;
     pendingSim = call;
     const memberId = call.params.memberId;
-    showRinging(call.label, call.role, memberId, () => phone2Sim.answer(), () => phone2Sim.decline());
+    showRinging(call.label, call.role, memberId, () => phone2Sim.answer(), () => phone2Sim.decline(), call.params.lang);
   },
   answer() {
     const call = pendingSim;
@@ -727,7 +732,7 @@ const phone2Sim = {
     holdPhone1(true, m?.firstName);
     phone2.engine = new SimEngine(phone2, { simCallId: call.simCallId }, (call.params.lang as Lang) ?? m?.lang ?? "en", () => headphones);
     liveControls(phone2, `Answering as ${m?.name ?? "member"}`);
-    phone2.setChips("Try saying, or tap", calleeLines(call.role, call.params.memberId), true);
+    phone2.setChips("Try saying, or tap", calleeLines(call.role, call.params.memberId, call.params.lang), true);
   },
   decline() {
     const call = pendingSim;
@@ -753,17 +758,32 @@ function ringTwilio(call: Call) {
     return;
   }
   pendingTwilio = call;
+  showTwilioRinging(call);
+  call.on("cancel", () => {
+    ring(false);
+    pendingTwilio = null;
+    phone2.setState("ended");
+    phone2.idleCaption("Missed call.");
+    phone2.setControls();
+  });
+}
+
+/** Rings phone 2 for a real call, with the right member, role and language once the server has said who it is for. */
+function showTwilioRinging(call: Call) {
+  const info = ringInfo.get(call.parameters?.CallSid ?? "");
+  const m = memberCfg(info?.memberId);
   showRinging(
-    "Chama Line is calling",
-    "guarantor",
-    undefined,
+    info?.label ?? "Chama Line is calling",
+    info?.role ?? "guarantor",
+    info?.memberId,
     () => {
       ring(false);
       pendingTwilio = null;
-      holdPhone1(true);
+      holdPhone1(true, m?.firstName);
       call.accept();
       phone2.engine = new TwilioEngine(phone2, call);
-      liveControls(phone2, "Answering Chama Line");
+      liveControls(phone2, m ? `Answering as ${m.name}` : "Answering Chama Line");
+      phone2.setChips(m ? `As ${m.firstName}, say` : "Things to say", calleeLines(info?.role ?? "guarantor", info?.memberId, info?.lang), false);
     },
     () => {
       ring(false);
@@ -772,14 +792,8 @@ function ringTwilio(call: Call) {
       phone2.setState("idle");
       renderPhone2();
     },
+    info?.lang,
   );
-  call.on("cancel", () => {
-    ring(false);
-    pendingTwilio = null;
-    phone2.setState("ended");
-    phone2.idleCaption("Missed call.");
-    phone2.setControls();
-  });
 }
 
 phone2.onEnded = () => {
@@ -904,7 +918,7 @@ function renderLedger() {
   const inbox = $("notices");
   inbox.replaceChildren(
     ...(s.notices.length
-      ? s.notices.slice(0, 8).map((n) => h("li", { class: n.text.startsWith("SMS to") ? "sms" : "" }, h("span", { text: n.text }), h("span", { class: "when", text: time(n.at) })))
+      ? s.notices.slice(0, 8).map((n) => h("li", { class: n.text.startsWith("Message for ") ? "sms" : "" }, h("span", { text: n.text }), h("span", { class: "when", text: time(n.at) })))
       : [h("li", { class: "empty", text: "Messages for the treasurer appear here." })]),
   );
 }
@@ -992,7 +1006,8 @@ function onEvent(e: LiveEvent) {
           const p = e.role === "member" ? phone1 : phone2;
           if (p.state === "live" || p.state === "hold" || p.state === "ringing") p.callIds.add(e.callId);
         }
-        addFeed(e.callId, h("li", { class: "f-sys" }, e.role === "member" ? "📞 " : "📲 ", h("b", { text: e.role === "member" ? `${e.label} called Chama Line` : `Chama Line called ${e.label}` }), e.channel === "sim" ? " · simulator" : e.channel === "browser" ? " · browser" : " · phone"));
+        const who = e.role === "member" ? `${e.label.charAt(0).toUpperCase()}${e.label.slice(1)} called Chama Line` : `Chama Line called ${e.label}`;
+        addFeed(e.callId, h("li", { class: "f-sys" }, e.role === "member" ? "📞 " : "📲 ", h("b", { text: who }), e.channel === "sim" ? " · simulator" : e.channel === "browser" ? " · browser" : " · phone"));
       } else if (e.state === "ended") {
         addFeed(e.callId, h("li", { class: "f-sys", text: `Call ended · ${e.label}` }));
       }
@@ -1000,7 +1015,15 @@ function onEvent(e: LiveEvent) {
     }
     case "transcript": {
       const who = e.speaker === "agent" ? "Chama Line" : callOwners.get(e.callId)?.label?.replace(/ \((guarantor|reminder)\)$/, "") ?? "Caller";
-      const speed = e.firstWordMs ? h("span", { class: "speed", title: "Time from the caller's last word to Chama Line's first word", text: `first word ${e.firstWordMs < 1000 ? `${e.firstWordMs} ms` : `${(e.firstWordMs / 1000).toFixed(1)} s`}` }) : null;
+      // Only meaningful for Claude: the offline brain answers instantly, which would look fake.
+      const speed =
+        e.firstWordMs && cfg.brain.startsWith("claude:")
+          ? h("span", {
+              class: "speed",
+              title: "Our server's time from receiving the caller's words to sending Chama Line's first word. Phone speech recognition and the voice add to this.",
+              text: `first word ${e.firstWordMs < 1000 ? `${e.firstWordMs} ms` : `${(e.firstWordMs / 1000).toFixed(1)} s`} (server)`,
+            })
+          : null;
       addFeed(e.callId, h("li", { class: e.speaker === "agent" ? "f-agent" : "f-caller" }, h("div", { class: "bubble" }, h("span", { class: "who", text: who }), e.text, ...(speed ? [speed] : []))));
       const p = phoneFor(e.callId);
       if (p?.engine?.kind === "twilio") p.caption(e.speaker === "agent" ? "Chama Line" : "You", e.text);
@@ -1017,6 +1040,12 @@ function onEvent(e: LiveEvent) {
       return;
     case "sim-cancel":
       if (e.pageId === pageId) phone2Sim.cancel(e.simCallId);
+      return;
+    case "call-ringing":
+      if (e.pageId !== pageId) return;
+      ringInfo.set(e.callSid, e);
+      // The call may have started ringing before this news arrived: fix the lines now.
+      if (pendingTwilio?.parameters?.CallSid === e.callSid && phone2.state === "ringing") showTwilioRinging(pendingTwilio);
       return;
   }
 }
