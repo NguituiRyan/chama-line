@@ -1,0 +1,37 @@
+{
+  "name": "chama-line",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chama Line — a bilingual (English/Swahili) AI voice treasurer for Kenyan savings groups, built on Twilio ConversationRelay and Claude.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "build": "npm run typecheck && npm run build:server && npm run build:web",
+    "build:server": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/server.js",
+    "build:web": "esbuild web/app.ts --bundle --format=iife --target=es2020 --minify --outfile=public/app.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "sim": "tsx --env-file-if-exists=.env src/sim/cli.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "express": "^5.3.0",
+    "twilio": "^6.4.1",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@twilio/voice-sdk": "^2.19.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
