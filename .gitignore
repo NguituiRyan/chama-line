@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# deps / builds
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+
+# media scratch
+*.wav
+*.mp4
+!docs/**/*.mp4
+video/renders/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
