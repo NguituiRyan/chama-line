@@ -259,7 +259,7 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
       await telephony.placeCall({
         role: "guarantor",
         route: session.ctx.route,
-        params: { loanId: loan.id, memberId: g.id, route: routeToString(session.ctx.route) },
+        params: { loanId: loan.id, memberId: g.id, route: routeToString(session.ctx.route), book: session.book },
         label: `Chama Line calling ${g.name} (guarantor for ${borrower.firstName})`,
         greeting: guarantorGreeting(g, ledger.rules.name),
         lang: g.lang,

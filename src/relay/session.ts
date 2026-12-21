@@ -3,6 +3,7 @@
 // out token by token, cancels the reply the moment the caller barges in, runs
 // tools, and accepts events from other calls (the guarantor's answer).
 
+import { SHARED_BOOK, validBook, type Books } from "../chama/books.ts";
 import type { Ledger } from "../chama/ledger.ts";
 import type { Lang } from "../chama/money.ts";
 import { config } from "../config.ts";
@@ -21,7 +22,7 @@ export interface Transport {
 }
 
 export interface SessionDeps {
-  ledger: Ledger;
+  books: Books;
   llm: Llm;
   telephony: Telephony;
   transport: Transport;
@@ -32,6 +33,11 @@ const MAX_TOOL_ROUNDS = 6;
 
 export class RelaySession implements SessionApi {
   ctx!: CallContext;
+  /** This call's demo books, chosen at setup from the (server-made) "book" parameter. */
+  ledger!: Ledger;
+  book = SHARED_BOOK;
+  /** When the caller's last words (or keypad digits) arrived, to time the reply. */
+  private promptAt = 0;
   private messages: MessageParam[] = [];
   /** Content that should trigger the next reply (caller speech, keypad, platform events). */
   private pending: ContentBlockParam[] = [];
@@ -61,6 +67,7 @@ export class RelaySession implements SessionApi {
         const text = msg.voicePrompt?.trim();
         if (!text || !this.ctx) return;
         bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text, lang: msg.lang });
+        this.promptAt = performance.now();
         this.pending.push({ type: "text", text });
         return void this.kick(true);
       }
@@ -83,11 +90,12 @@ export class RelaySession implements SessionApi {
           this.dtmf = "";
           if (!digits) return;
           bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: `[keypad ${"•".repeat(digits.length)}]` });
+          this.promptAt = performance.now();
           this.pending.push({ type: "text", text: `[Caller typed on the keypad: ${digits.split("").join(" ")}]` });
           void this.kick(true);
         };
         if (msg.digit === "#" || this.dtmf.length >= 4) flush();
-        else this.dtmfTimer = setTimeout(flush, 1500);
+        else this.dtmfTimer = setTimeout(flush, 3000);
         return;
       }
       case "error":
@@ -100,7 +108,9 @@ export class RelaySession implements SessionApi {
 
   private onSetup(msg: SetupMessage) {
     const p = msg.customParameters ?? {};
-    const { ledger } = this.deps;
+    this.book = validBook(p.book);
+    this.ledger = this.deps.books.get(this.book);
+    const ledger = this.ledger;
     const role: CallRole = p.role === "guarantor" || p.role === "reminder" ? p.role : "member";
     const expected = p.memberId && ledger.members.some((m) => m.id === p.memberId) ? p.memberId : undefined;
     const callerId = ledger.memberByPhone(msg.from)?.id;
@@ -201,7 +211,7 @@ export class RelaySession implements SessionApi {
   }
 
   private contextBlock(): ContentBlockParam {
-    const { ledger } = this.deps;
+    const ledger = this.ledger;
     const c = this.ctx;
     const expected = c.expectedMemberId ? ledger.member(c.expectedMemberId) : undefined;
     const byCallerId = c.callerIdMemberId ? ledger.member(c.callerIdMemberId) : undefined;
@@ -242,6 +252,9 @@ export class RelaySession implements SessionApi {
     }
     this.appendUser(blocks);
 
+    const triggeredAt = this.promptAt;
+    this.promptAt = 0;
+    let firstWordAt = 0;
     const system = SYSTEM_PROMPTS[this.ctx.role];
     const tools = toolsFor(this.ctx.role);
     let spokenSegment = "";
@@ -253,6 +266,7 @@ export class RelaySession implements SessionApi {
       spokenSegment = "";
       stream.onText((delta) => {
         if (this.aborted || this.ended) return;
+        if (!firstWordAt && delta.trim()) firstWordAt = performance.now();
         spokenSegment += delta;
         transport.send({ type: "text", token: delta, last: false });
       });
@@ -299,7 +313,7 @@ export class RelaySession implements SessionApi {
 
       const results: ToolResultBlockParam[] = await Promise.all(
         toolUses.map(async (tu) => {
-          const r = await runTool(tu.name, tu.input, { ledger: this.deps.ledger, telephony: this.deps.telephony, session: this });
+          const r = await runTool(tu.name, tu.input, { ledger: this.ledger, telephony: this.deps.telephony, session: this });
           bus.emit({ type: "tool", callId: this.ctx.callId, name: tu.name, ok: r.ok, summary: r.summary });
           return { type: "tool_result", tool_use_id: tu.id, content: r.content, ...(r.ok ? {} : { is_error: true }) } as ToolResultBlockParam;
         }),
@@ -314,7 +328,7 @@ export class RelaySession implements SessionApi {
     }
 
     transport.send({ type: "text", token: "", last: true });
-    this.flushTranscript(spokenTurn, false);
+    this.flushTranscript(spokenTurn, false, triggeredAt && firstWordAt ? Math.round(firstWordAt - triggeredAt) : undefined);
 
     if (this.ctx.endRequested && !this.ended) {
       // Give the goodbye time to play before handing the call back.
@@ -329,9 +343,9 @@ export class RelaySession implements SessionApi {
     }
   }
 
-  private flushTranscript(text: string, interrupted: boolean) {
+  private flushTranscript(text: string, interrupted: boolean, firstWordMs?: number) {
     const t = text.trim();
     if (!t) return;
-    bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: interrupted ? `${t} …` : t, lang: this.ctx.lang });
+    bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: interrupted ? `${t} …` : t, lang: this.ctx.lang, ...(firstWordMs ? { firstWordMs } : {}) });
   }
 }

@@ -82,7 +82,7 @@ export class Telephony {
     const to = route.kind === "client" ? `client:${route.identity}` : route.number;
     const params: Record<string, string> = { ...call.params, role: call.role, lang: call.lang, greeting: call.greeting };
     const status = new URL(`${config.publicUrl}/twiml/status`);
-    for (const k of ["role", "loanId", "memberId"]) if (params[k]) status.searchParams.set(k, params[k]!);
+    for (const k of ["role", "loanId", "memberId", "book"]) if (params[k]) status.searchParams.set(k, params[k]!);
     const created = await client().calls.create({
       to,
       from: config.twilio.phoneNumber,

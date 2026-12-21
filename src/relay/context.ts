@@ -28,5 +28,7 @@ export interface CallContext {
 /** What tools may ask of the live call. */
 export interface SessionApi {
   ctx: CallContext;
+  /** The demo books this call belongs to; outbound calls it places carry the same key. */
+  book: string;
   setLanguage(lang: Lang): void;
 }

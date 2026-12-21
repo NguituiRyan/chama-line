@@ -27,7 +27,7 @@ interface Snapshot {
 type LiveEvent =
   | { type: "snapshot"; data: Snapshot }
   | { type: "call"; callId: string; state: string; role: string; channel: string; direction: string; label: string; owner?: string }
-  | { type: "transcript"; callId: string; speaker: "caller" | "agent"; text: string; lang?: string }
+  | { type: "transcript"; callId: string; speaker: "caller" | "agent"; text: string; lang?: string; firstWordMs?: number }
   | { type: "tool"; callId: string; name: string; ok: boolean; summary: string }
   | { type: "lang"; callId: string; lang: string }
   | { type: "sim-incoming"; pageId: string; call: { simCallId: string; role: string; label: string; params: Record<string, string> } }
@@ -911,7 +911,7 @@ function renderLedger() {
 
 async function remind(memberId: string) {
   try {
-    await api("/api/reminder", { memberId, route: ringRoute() });
+    await api("/api/reminder", { memberId, route: ringRoute(), pageId });
     toast("Chama Line is phoning them. Phone 2 will ring.");
   } catch (err) {
     toast(err instanceof Error ? err.message : "Could not call");
@@ -919,14 +919,14 @@ async function remind(memberId: string) {
 }
 async function approve(id: string) {
   try {
-    await api(`/api/loans/${encodeURIComponent(id)}/approve`, {});
+    await api(`/api/loans/${encodeURIComponent(id)}/approve`, { pageId });
   } catch (err) {
     toast(err instanceof Error ? err.message : "Could not approve");
   }
 }
 async function confirmPayment(id: string) {
   try {
-    await api(`/api/payments/${encodeURIComponent(id)}/confirm`, {});
+    await api(`/api/payments/${encodeURIComponent(id)}/confirm`, { pageId });
   } catch (err) {
     toast(err instanceof Error ? err.message : "Could not confirm");
   }
@@ -1000,7 +1000,8 @@ function onEvent(e: LiveEvent) {
     }
     case "transcript": {
       const who = e.speaker === "agent" ? "Chama Line" : callOwners.get(e.callId)?.label?.replace(/ \((guarantor|reminder)\)$/, "") ?? "Caller";
-      addFeed(e.callId, h("li", { class: e.speaker === "agent" ? "f-agent" : "f-caller" }, h("div", { class: "bubble" }, h("span", { class: "who", text: who }), e.text)));
+      const speed = e.firstWordMs ? h("span", { class: "speed", title: "Time from the caller's last word to Chama Line's first word", text: `first word ${e.firstWordMs < 1000 ? `${e.firstWordMs} ms` : `${(e.firstWordMs / 1000).toFixed(1)} s`}` }) : null;
+      addFeed(e.callId, h("li", { class: e.speaker === "agent" ? "f-agent" : "f-caller" }, h("div", { class: "bubble" }, h("span", { class: "who", text: who }), e.text, ...(speed ? [speed] : []))));
       const p = phoneFor(e.callId);
       if (p?.engine?.kind === "twilio") p.caption(e.speaker === "agent" ? "Chama Line" : "You", e.text);
       return;
@@ -1053,7 +1054,7 @@ async function boot() {
       const msg = $("callme-msg");
       msg.textContent = "Calling…";
       try {
-        await api("/api/call-me", { number, memberId: selected, guarantorRoute: ringRoute() });
+        await api("/api/call-me", { number, memberId: selected, guarantorRoute: ringRoute(), pageId });
         msg.textContent = `Your phone should ring in a few seconds. Answer it as ${memberCfg(selected)?.firstName}.`;
         if (useTwilio()) void getDevice().catch(() => {});
       } catch (err) {
@@ -1062,9 +1063,9 @@ async function boot() {
     });
   }
   $("reset").addEventListener("click", async () => {
-    if (!confirm("Reset the demo chama to its starting balances? This clears loans and payments made on calls.")) return;
+    if (!confirm("Reset your demo chama to its starting balances? This clears the loans and payments you made on calls. Other visitors are not affected.")) return;
     prevRows = new Map();
-    await api("/api/reset", {}).catch((err: Error) => toast(err.message));
+    await api("/api/reset", { pageId }).catch((err: Error) => toast(err.message));
     feedItems.length = 0;
     rerenderFeed();
   });

@@ -8,9 +8,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import twilio from "twilio";
 import { WebSocketServer, type WebSocket } from "ws";
+import { Books, pageBook, phoneBook, validBook } from "./chama/books.ts";
 import type { Ledger } from "./chama/ledger.ts";
 import { LedgerError } from "./chama/ledger.ts";
-import { SEED_PHONES, seedLedger } from "./chama/seed.ts";
+import { SEED_PHONES } from "./chama/seed.ts";
 import { browserCallingEnabled, config, twilioEnabled } from "./config.ts";
 import { bus } from "./events.ts";
 import type { Llm } from "./agent/llm.ts";
@@ -22,7 +23,8 @@ import { parseRoute, routeToString, type CallOutcome, type Telephony } from "./t
 import { relayTwiml, sayTwiml } from "./twiml.ts";
 
 export interface AppDeps {
-  ledger: Ledger;
+  /** Makes a freshly seeded demo chama; each visitor (page or phone number) gets one. */
+  makeLedger: () => Ledger;
   llm: Llm;
   telephony: Telephony;
   publicDir?: string;
@@ -50,8 +52,12 @@ function validTwilioSignature(signature: string | undefined, urls: string[], par
   return urls.some((url) => twilio.validateRequest(config.twilio.authToken, signature, url, params));
 }
 
-export function createApp(deps: AppDeps): { server: Server; close: () => Promise<void> } {
-  const { ledger, llm, telephony } = deps;
+export function createApp(deps: AppDeps): { server: Server; close: () => Promise<void>; books: Books } {
+  const { llm, telephony } = deps;
+  const books = new Books(deps.makeLedger);
+  /** Rules and members are the same in every book. */
+  const ledger = books.template;
+  const bookOf = (req: Request) => pageBook(String(req.body?.pageId ?? req.query.pageId ?? ""));
   const app = express();
   app.set("trust proxy", true);
   app.disable("x-powered-by");
@@ -59,18 +65,8 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
   app.use(express.urlencoded({ extended: false, limit: "32kb" }));
   app.use(express.static(deps.publicDir ?? path.resolve(here, "../public"), { extensions: ["html"] }));
 
-  // Live ledger: push a fresh snapshot to every page shortly after any change.
-  let snapTimer: NodeJS.Timeout | null = null;
-  const unsubscribeLedger = ledger.onChange(() => {
-    if (snapTimer) return;
-    snapTimer = setTimeout(() => {
-      snapTimer = null;
-      bus.emit({ type: "snapshot", data: ledger.snapshot() });
-    }, 120);
-  });
-
   // A guarantor or reminder call that ended without an answer.
-  const unsubscribeOutcome = telephony.onOutcome((params, outcome) => onOutcome(ledger, params, outcome));
+  const unsubscribeOutcome = telephony.onOutcome((params, outcome) => onOutcome(books.get(validBook(params.book)), params, outcome));
 
   const callMeLimit = limiter(config.demo.callMeMaxPerHour);
   const perIpCallLimit = limiter(4);
@@ -79,7 +75,9 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   // ------------------------------------------------------------------ demo API
 
-  app.get("/healthz", (_req, res) => void res.json({ ok: true, calls: registry.count() }));
+  app.get("/healthz", (_req, res) =>
+    void res.json({ ok: true, calls: registry.count(), books: books.size, brain: llm.name, backupActive: "degraded" in llm ? Boolean((llm as { degraded: boolean }).degraded) : false }),
+  );
 
   app.get("/api/config", (_req, res) => {
     res.json({
@@ -93,22 +91,25 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
     });
   });
 
-  app.get("/api/state", (_req, res) => void res.json(ledger.snapshot()));
+  app.get("/api/state", (req, res) => void res.json(books.get(bookOf(req)).snapshot()));
 
   app.get("/api/events", (req, res) => {
     const pageId = typeof req.query.pageId === "string" && /^[\w-]{6,64}$/.test(req.query.pageId) ? req.query.pageId : undefined;
-    bus.attach(res, pageId, [{ type: "snapshot", data: ledger.snapshot() }]);
+    const book = pageBook(pageId);
+    bus.attach(res, pageId, pageId ? [{ type: "snapshot", book, data: books.get(book).snapshot() }] : []);
   });
 
-  app.post("/api/reset", (_req, res) => {
-    seedLedger(ledger);
-    bus.clearRecent();
-    bus.emit({ type: "snapshot", data: ledger.snapshot() });
+  /** Resets only this visitor's own demo chama. */
+  app.post("/api/reset", (req, res) => {
+    const book = bookOf(req);
+    if (!book.startsWith("page:")) return void res.status(400).json({ error: "pageId required" });
+    books.reset(book);
     res.json({ ok: true });
   });
 
   app.post("/api/loans/:id/approve", (req, res) => {
     try {
+      const ledger = books.get(bookOf(req));
       const loan = ledger.approveLoan(String(req.params.id));
       ledger.noticeToTreasurer(`Treasurer approved ${ledger.member(loan.memberId).name}'s loan of ${loan.amount.toLocaleString()} shillings. Disbursement by M-Pesa is done by the treasurer, outside Chama Line.`);
       res.json({ ok: true });
@@ -119,7 +120,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   app.post("/api/payments/:id/confirm", (req, res) => {
     try {
-      ledger.confirmPayment(String(req.params.id));
+      books.get(bookOf(req)).confirmPayment(String(req.params.id));
       res.json({ ok: true });
     } catch (err) {
       res.status(400).json({ error: err instanceof LedgerError ? err.message : "Could not confirm" });
@@ -166,6 +167,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
             role: "member",
             memberId,
             route: routeToString(guarantorRoute.kind === "phone" ? { kind: "none" } : guarantorRoute),
+            book: bookOf(req),
             lang: member.lang,
             greeting: memberGreeting(member, ledger.rules.name),
           },
@@ -197,7 +199,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
       const placed = await telephony.placeCall({
         role: "reminder",
         route,
-        params: { memberId: member.id, route: routeToString(route) },
+        params: { memberId: member.id, route: routeToString(route), book: bookOf(req) },
         label: `Chama Line reminder to ${member.name}`,
         greeting: reminderGreeting(member, ledger.rules.name),
         lang: member.lang,
@@ -230,14 +232,16 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
   app.post("/twiml/inbound", twilioOnly, (req, res) => {
     const b = req.body as Record<string, string>;
     const fromBrowser = String(b.From ?? "").startsWith("client:");
-    const pick = fromBrowser ? ledger.members.find((m) => m.id === b.memberId) : ledger.memberByPhone(b.From);
+    // A browser call uses its page's books; a phone caller gets books tied to their number.
+    const book = fromBrowser ? pageBook(String(b.From).replace(/^client:web-/, "")) : phoneBook(b.From);
+    const pick = fromBrowser ? ledger.members.find((m) => m.id === b.memberId) : books.get(book).memberByPhone(b.From);
     const route = fromBrowser ? parseRoute(b.route) : { kind: "none" as const };
     // Browser calls may only ring their own page or browser phone.
     const safeRoute = route.kind === "phone" ? { kind: "none" as const } : route;
     const greeting = memberGreeting(pick, ledger.rules.name);
     res.type("text/xml").send(
       relayTwiml({
-        params: { role: "member", ...(pick ? { memberId: pick.id } : {}), route: routeToString(safeRoute), lang: pick?.lang ?? "en", greeting },
+        params: { role: "member", ...(pick ? { memberId: pick.id } : {}), route: routeToString(safeRoute), book, lang: pick?.lang ?? "en", greeting },
         greeting,
         lang: pick?.lang ?? "en",
         hints: speechHints(ledger),
@@ -305,7 +309,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   /** Twilio ConversationRelay. */
   function attachRelay(ws: WebSocket, channel: "phone") {
-    const session = new RelaySession({ ledger, llm, telephony, transport: transportFor(ws), channel });
+    const session = new RelaySession({ books, llm, telephony, transport: transportFor(ws), channel });
     ws.on("message", (data) => {
       const msg = parseInbound(data.toString());
       if (msg) session.handle(msg);
@@ -348,7 +352,13 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
         } else {
           const member = ledger.members.find((m) => m.id === p.memberId);
           const route = parseRoute(p.route);
-          params = { role: "member", ...(member ? { memberId: member.id } : {}), route: routeToString(route.kind === "phone" ? { kind: "none" } : route), ...(member?.lang === "sw" ? { lang: "sw" } : {}) };
+          params = {
+            role: "member",
+            ...(member ? { memberId: member.id } : {}),
+            route: routeToString(route.kind === "phone" ? { kind: "none" } : route),
+            book: route.kind === "sim" ? pageBook(route.pageId) : validBook(undefined),
+            ...(member?.lang === "sw" ? { lang: "sw" } : {}),
+          };
           greeting = memberGreeting(member, ledger.rules.name);
           params.greeting = greeting;
         }
@@ -361,7 +371,7 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
           direction: simCallId ? "outbound-api" : "inbound",
           customParameters: params,
         };
-        session = new RelaySession({ ledger, llm, telephony, transport, channel: "sim" });
+        session = new RelaySession({ books, llm, telephony, transport, channel: "sim" });
         session.handle(setup);
         // Twilio speaks welcomeGreeting itself; the simulator needs it sent.
         if (greeting) transport.send({ type: "text", token: greeting, last: true });
@@ -387,9 +397,10 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   return {
     server,
+    books,
     close: async () => {
-      unsubscribeLedger();
       unsubscribeOutcome();
+      books.close();
       for (const c of wss.clients) c.terminate();
       await new Promise<void>((r) => server.close(() => r()));
     },

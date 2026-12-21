@@ -15,7 +15,7 @@ Built on **Twilio ConversationRelay** (speech in and out, barge-in, keypad) and 
 
 ## Try it (for judges)
 
-You don't need an account. The demo chama, *Tujenge Pamoja Chama*, has 15 fictional members, and their PINs are shown on the page.
+You don't need an account. The demo chama, *Tujenge Pamoja Chama*, has 15 fictional members, and their PINs are shown on the page. **Every visitor gets their own fresh copy of the chama**, so the steps below work for every judge, and nothing you do affects anyone else. **Reset my demo chama** puts your copy back to the start.
 
 ### Option A: call from your browser (recommended, 2 minutes)
 
@@ -34,6 +34,7 @@ More to try:
 - **Interrupt it:** start talking while it speaks. It stops mid-sentence and listens.
 - **Payment reminder:** in the books, press **Remind** next to Mutua. Chama Line phones him (the second phone rings), reads his arrears kindly, and records a promise to pay.
 - **Wrong PIN three times:** the call locks and the treasurer is alerted.
+- **Speed:** each reply in the live call feed shows how long the caller waited for the first word.
 
 ### Option B: call the number
 
@@ -114,7 +115,9 @@ With an Anthropic key in `.env`, a smoke test plays two whole calls against the 
 npm run smoke
 ```
 
-On Claude Opus 5.5 at low effort, replies start speaking in about 0.6 to 1 second; turns where the model thinks first take up to about 2.5 seconds.
+On Claude Opus 5.5 at low effort, replies start speaking in about 0.7 to 1 second (last run: median 730 ms, slowest 991 ms over 12 turns). Before any lookup, the PIN check included, the agent says a short filler such as "Asante, let me check that.", so the caller never waits in silence.
+
+If the Claude API fails mid-call (an outage, a rate limit, credit running out), the turn is re-run on the offline brain before the caller has heard a word. Later turns stay on it for a short cool-off, so the line keeps talking (`src/agent/fallback.ts`; `/healthz` shows when the backup is active).
 
 ### Going live with Twilio and Claude
 
@@ -146,7 +149,9 @@ src/
   agent/tools.ts       the tools above, with zod validation and the identity gate
   agent/prompts.ts     member, guarantor and reminder personas
   agent/scripted.ts    offline stand-in brain for tests and the no-key demo
+  agent/fallback.ts    hands a failed Claude turn to the offline brain so a live call never goes silent
   chama/ledger.ts      chama rules: contributions, arrears, loans, guarantees
+  chama/books.ts       one demo chama per visitor (browser page or caller number), so judges never collide
   chama/money.ts       amounts in spoken English and Swahili
   chama/seed.ts        the fictional demo chama
   telephony.ts         outbound calls (Twilio or simulated phones)

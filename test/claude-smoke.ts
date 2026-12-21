@@ -44,8 +44,7 @@ const llm: Llm = {
   },
 };
 
-const ledger = createDemoLedger();
-const app = createApp({ ledger, llm, telephony: new Telephony() });
+const app = createApp({ makeLedger: () => createDemoLedger(), llm, telephony: new Telephony() });
 await new Promise<void>((r) => app.server.listen(0, r));
 const url = `ws://127.0.0.1:${(app.server.address() as AddressInfo).port}/sim`;
 const PAGE = "smoke-test-page";
@@ -147,6 +146,7 @@ try {
   await turn(mutua, "Nimetuma elfu tano kwa M-Pesa, code ni T K 4 X 7 Q 2 P Z 9");
   await turn(mutua, "Ndiyo, ni sahihi. Asante, kwaheri.");
 
+  const ledger = app.books.get(`page:${PAGE}`);
   const loan = ledger.loans.find((l) => l.memberId === "wanjiru");
   const paid = ledger.contributions.find((c) => c.memberId === "mutua" && c.mpesaCode === "TK4X7Q2PZ9");
   out.push(`\nWanjiru's loan: ${loan ? `${loan.status}, ${loan.amount} over ${loan.months} months` : "MISSING"}`);

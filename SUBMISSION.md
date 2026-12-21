@@ -44,12 +44,14 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 - **Claude** calls typed tools over the chama ledger. All the money rules live in code, and every amount it speaks comes from a tool, already written out in English and Swahili words.
 - The guarantor call is a **second, outbound ConversationRelay call** placed through the Twilio REST API, with its own guarantor persona. A call registry lets one call inject an event into another, which is how the guarantor's answer reaches the borrower mid-conversation.
 - The demo page uses the **Twilio Voice JS SDK**, so judges can call from a browser and the guarantor's phone rings on the same page.
-- There's also a simulator that speaks the same ConversationRelay protocol, plus an end-to-end test suite that runs whole calls, guarantor included, without a phone line.
+- There's also a simulator that speaks the same ConversationRelay protocol, plus an end-to-end test suite that runs whole calls, guarantor included, without a phone line, and a smoke test that plays two whole calls against the real model and times every reply.
+- **Built for judging.** Every visitor gets their own copy of the demo chama, so testers never trip over each other's loans. If the model API fails mid-call, an offline brain takes the turn, so the line never goes silent.
 
 ### Challenges I ran into
 - **Two live calls that need to talk to each other.** The borrower waits on the line while a second call happens, and that call's outcome (accept, decline, no answer, hung up) has to reach the first call as a natural spoken update.
 - **Interruptions.** I had to stop speech and the model at the same moment and keep the conversation history consistent, so the next reply doesn't repeat what the caller already heard.
 - **Speaking numbers.** "KSh 30,000" has to be said as "thirty thousand shillings" or "shilingi elfu thelathini", consistently, in both languages.
+- **Silence on a phone feels broken.** Measured on the real model, the slowest turns were the PIN checks, where the model thought before calling its tool. A spoken filler ("Asante, let me check that.") brought the slowest first word in a 12-turn test from 3.7 s to under 1 s.
 - ⟨Add real challenges from live Twilio testing, e.g. Swahili recognition quality, latency.⟩
 
 ### Accomplishments that I'm proud of
@@ -75,5 +77,5 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 | 0:12–0:30 | The problem: chamas, the treasurer's evenings, no smartphone needed. |
 | 0:30–1:40 | Full demo: PIN on the keypad, balance, loan, the guarantor answers on the second phone, the answer reaches the borrower, the treasurer approves in the live books. |
 | 1:40–2:10 | Kiswahili: a member switches mid-call. A barge-in moment. |
-| 2:10–2:40 | Architecture diagram: ConversationRelay ⇄ WebSocket ⇄ Claude tools; the outbound guarantor call. |
+| 2:10–2:40 | Architecture diagram (`docs/architecture.png`, also the Devpost image): ConversationRelay ⇄ WebSocket ⇄ Claude tools; the outbound guarantor call. |
 | 2:40–2:55 | How to try it (link, number); "Ryan Nguitui, Nairobi", with the Built by Rytrix credit. |

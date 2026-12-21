@@ -11,9 +11,11 @@ import { createDemoLedger } from "../src/chama/seed.ts";
 import { bus, type LiveEvent } from "../src/events.ts";
 import { Telephony } from "../src/telephony.ts";
 
-const ledger = createDemoLedger(() => new Date("2027-01-12T09:00:00Z"));
+const clock = () => new Date("2027-01-12T09:00:00Z");
 const telephony = new Telephony();
-const app = createApp({ ledger, llm: new ScriptedLlm(1), telephony });
+const app = createApp({ makeLedger: () => createDemoLedger(clock), llm: new ScriptedLlm(1), telephony });
+/** Each demo page has its own books. */
+const bookFor = (pageId: string) => app.books.get(`page:${pageId}`);
 let base = "";
 const events: LiveEvent[] = [];
 bus.on((e) => void events.push(e));
@@ -123,7 +125,7 @@ test("account tools are refused until the PIN is right", async () => {
 });
 
 test("interrupting stops the reply mid-sentence", async () => {
-  const slowApp = createApp({ ledger, llm: new ScriptedLlm(40), telephony: new Telephony() });
+  const slowApp = createApp({ makeLedger: () => createDemoLedger(clock), llm: new ScriptedLlm(40), telephony: new Telephony() });
   await new Promise<void>((r) => slowApp.server.listen(0, r));
   const ws = new WebSocket(`ws://127.0.0.1:${(slowApp.server.address() as AddressInfo).port}/sim`);
   const got: Msg[] = [];
@@ -177,6 +179,7 @@ test("loan with a live guarantor call: the guarantor's yes reaches the borrower'
 
   const update = await member.replyMatching(/^Update:/);
   assert.match(update, /Akinyi has just accepted/i);
+  const ledger = bookFor("page-two");
   const loan = ledger.loans.find((l) => l.memberId === "wanjiru")!;
   assert.equal(loan.status, "awaiting_treasurer");
   assert.ok(ledger.notices.some((n) => /Akinyi/.test(n.text) && /accept/i.test(n.text)));
@@ -211,7 +214,7 @@ test("treasurer's Remind button: Chama Line phones a member in arrears and recor
   const res = await fetch(`${http}/api/reminder`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ memberId: "brian", route: "sim:page-four" }),
+    body: JSON.stringify({ memberId: "brian", route: "sim:page-four", pageId: "page-four" }),
   });
   assert.equal(res.status, 200);
   const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-four");
@@ -226,7 +229,20 @@ test("treasurer's Remind button: Chama Line phones a member in arrears and recor
   assert.match(await phone.reply(), /behind by five thousand shillings.*when can you pay/i);
   phone.say("I will pay on Friday");
   await phone.replyMatching(/noted that for the treasurer/);
+  const ledger = bookFor("page-four");
   assert.ok(ledger.promises.some((p) => p.memberId === "brian"));
   assert.ok(ledger.notices.some((n) => /Brian Omondi promised to pay/.test(n.text)));
   await phone.until((m) => m.type === "end");
+});
+
+test("every visitor gets their own demo books, and Reset only resets yours", async () => {
+  const http = base.replace(/^ws/, "http");
+  // page-two's Wanjiru asked for a loan in an earlier test; a new visitor's Wanjiru has none.
+  assert.ok(bookFor("page-two").loans.some((l) => l.memberId === "wanjiru"));
+  assert.equal(bookFor("page-fresh").loans.some((l) => l.memberId === "wanjiru"), false);
+  const res = await fetch(`${http}/api/reset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageId: "page-fresh" }) });
+  assert.equal(res.status, 200);
+  assert.ok(bookFor("page-two").loans.some((l) => l.memberId === "wanjiru"), "another visitor's reset must not touch page-two");
+  const noPage = await fetch(`${http}/api/reset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  assert.equal(noPage.status, 400);
 });

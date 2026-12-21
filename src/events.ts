@@ -6,9 +6,9 @@ export type CallRole = "member" | "guarantor" | "reminder";
 export type Channel = "phone" | "browser" | "sim";
 
 export type LiveEvent =
-  | { type: "snapshot"; data: unknown }
+  | { type: "snapshot"; book: string; data: unknown }
   | { type: "call"; callId: string; state: "started" | "ended" | "ringing" | "no-answer"; role: CallRole; channel: Channel; direction: "inbound" | "outbound"; label: string; owner?: string }
-  | { type: "transcript"; callId: string; speaker: "caller" | "agent"; text: string; lang?: string }
+  | { type: "transcript"; callId: string; speaker: "caller" | "agent"; text: string; lang?: string; firstWordMs?: number }
   | { type: "tool"; callId: string; name: string; ok: boolean; summary: string }
   | { type: "lang"; callId: string; lang: string }
   | { type: "sim-incoming"; pageId: string; call: { simCallId: string; role: CallRole; label: string; params: Record<string, string> } }
@@ -58,6 +58,8 @@ class Bus {
 
   private write(c: Client, e: LiveEvent) {
     if ((e.type === "sim-incoming" || e.type === "sim-cancel") && e.pageId !== c.pageId) return;
+    // Each page sees only its own demo books.
+    if (e.type === "snapshot" && e.book !== `page:${c.pageId}`) return;
     c.res.write(`data: ${JSON.stringify(e)}\n\n`);
   }
 
