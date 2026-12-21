@@ -62,7 +62,7 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 
 ### Challenges I ran into
 - **Silence on a phone feels broken, and the server can't hear the voice.** ConversationRelay doesn't report when its voice has finished playing unless speaker events are on. So a silent caller is detected with a timer that starts from an estimate of when the last words finish: "Are you still there?", then a polite goodbye. Measured on the real model:
-  - the slowest turns were the ones where the model worked before saying anything. A spoken filler took the PIN check from 3.7 s to under 1 s;
+  - the slowest turns were the ones where the model worked before saying anything (the PIN turn's first word came after 3.7 s). Now a short spoken filler starts the PIN turn while the check runs;
   - a short line in the new language before a language switch took that turn from 3.1 s of silence to 0.7 s.
 - **History that can't be edited.** With Claude's preserved thinking, the conversation must be append-only. So an interrupted reply is never trimmed: the next caller turn carries a note of what the caller actually heard. A reply that was refused or cut off is never stored; the caller hears an apology instead.
 - **Interruptions in awkward places.** The tests found a real one: if the caller spoke while a goodbye's tools were still running, the call never hung up. Barge-in mid-sentence, during a tool call, twice in a row and right at the end of a turn are now all covered by tests.
@@ -75,7 +75,7 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
   - "Niko na arrears ngapi?" got back *shilingi elfu kumi*, in Kiswahili;
   - "Nataka loan ya elfu ishirini for three months" got back a correct eligibility check for 20,000 over 3 months;
   - "Sawa, niko sure" didn't trigger the loan before a guarantor was named.
-- Replies start fast. In local tests, the time from the caller's words reaching my server to the first words of the reply leaving it had a median of 0.8 s (p90 1.1 s, over 33 turns). That is before phone speech recognition and the voice are added.
+- Replies start fast. In local tests, the time from the caller's words reaching my server to the first words of the reply leaving it had a median under a second (0.8 s over 33 turns in my runs, p90 1.1 s). That is before phone speech recognition and the voice are added.
 - Security that fits a phone:
   - nothing about an account is said before the PIN matches;
   - a member can only hear their own account;
@@ -106,8 +106,8 @@ No account is needed. The demo chama is fictional, and every member's PIN is sho
    4. **The second phone on the page rings.** Answer it as Akinyi: "Yes, it's me", then PIN "two four six eight", then "Yes, I accept."
    5. When Akinyi's call ends, Wanjiru hears the answer. The loan shows in the books as *awaiting treasurer*. Press **Approve as treasurer**.
 2. **Kiswahili.** Pick **Mutua Kilonzo** (PIN 1357) and ask "Niko na arrears ngapi?". Or say "Tuongee Kiswahili" in any call.
-3. **Call the number** ⟨+1 number⟩ from any phone. Give a member's name and PIN from the page. A phone call can't ring the page's second phone, so for the guarantor flow use step 1, or **Call me**.
-4. **Call me:** enter your mobile number on the page. Chama Line rings you as the member you picked.
+3. **Call the number** ⟨+1 number⟩ from any phone. Give a member's name and PIN from the page. Dialling in uses a separate demo chama that isn't shown on the page, and it can't ring the page's second phone. To watch a phone call live, use **Call me**.
+4. **Call me:** enter your mobile number on the page. Chama Line rings you as the member you picked. The call shows live on the page, and a guarantor call rings the page's second phone.
 5. **Also try:** interrupting it mid-sentence; three wrong PINs; staying silent after a reply; **Remind** next to a member in arrears.
 
 No microphone? **No microphone? Type instead** gives the same agent over the same protocol.

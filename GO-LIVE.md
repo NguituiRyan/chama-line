@@ -85,7 +85,10 @@ Claude runs `az webapp log tail …` throughout. Do these in order, and press **
 
 - [ ] **Browser call.** On the demo page, pick Wanjiru and press **Call Chama Line**. The welcome is heard within about 2 s. Type 1234 on the keypad, then ask "What's my balance?". The amounts match the books.
 - [ ] **Phone call.** From a mobile, dial the number. A caller ID that matches no member is asked who they are. Say "I'm Wanjiru Kamau", give PIN 1234, and get the balance.
+  - Expected: **this call does not appear on the demo page.** Dialling in uses a separate demo chama tied to the caller's number. The page says so next to the number.
 - [ ] **"Call me".** Enter Ryan's +254 number and pick a member. The phone rings within about 10 s, and the call works.
+  - Expected: **this call shows in full in the page's live feed** and changes the page's books. This is the way to watch a phone call live.
+- [ ] **Hold.** During a browser call as Wanjiru, press **Remind** next to Mutua, answer phone 2 and talk for more than 40 s. Phone 1 must not say "Are you still there?" while it is on hold.
 - [ ] **Guarantor call-out.** As Wanjiru, borrow 30,000 over 3 months with Akinyi as guarantor. Phone 2 on the page rings **with Akinyi's name and lines shown** (fix B1). As Akinyi, answer, give PIN 2468 and accept. Wanjiru hears "Good news…" **only after Akinyi's call has ended**, with no overlapping voices (fix B2). The loan shows *awaiting treasurer*.
 - [ ] **Kiswahili.** As Mutua (PIN 1357), say "Niko na arrears ngapi?". The reply comes in Kiswahili and says *shilingi elfu kumi*. Then say "Let's switch to English". The voice and recognition switch mid-call. Do the same in the other direction with Wanjiru: "Tuongee Kiswahili".
   - **Watch recognition quality.** Deepgram `nova-3-general` with `sw-KE` is unverified. If Kiswahili comes out garbled or empty in the logs (`[relay] prompt …`), try, one at a time:
@@ -96,7 +99,7 @@ Claude runs `az webapp log tail …` throughout. Do these in order, and press **
     These are all app settings, so no code change is needed. Then record the result in FACTS.md.
 - [ ] **Interruption.** Ask "Tell me everything about my account", and talk over the reply after a few words. The voice stops at once, and the next reply doesn't repeat what was already said.
 - [ ] **Wrong PIN.** Give three wrong PINs. The call says it's locked and ends, and the treasurer's inbox shows the lock.
-- [ ] **Silence.** After a reply, say nothing. "Are you still there?" comes at about 12 s, then a goodbye and hang-up about 15 s later. Check that it doesn't fire while Chama Line is still talking (a long reply). If it does, set `IDLE_MS_PER_CHAR=90`, or `RELAY_SPEAKER_EVENTS=1`.
+- [ ] **Silence.** After a reply, say nothing. "Are you still there?" comes at about 20 s, then a goodbye and hang-up after a further 20 s of silence. Check that it doesn't fire while Chama Line is still talking (a long reply). If it does, set `IDLE_MS_PER_CHAR=90`, or `RELAY_SPEAKER_EVENTS=1`.
 - [ ] **Signature validation is on.** `check:live` already proved unsigned requests get a 403. Also confirm that the calls above worked, so real Twilio signatures pass.
 - [ ] **Latency spot check.**
   1. Make one browser call, recorded in OBS as in step 8.

@@ -38,11 +38,13 @@ More to try:
 
 ### Option B: call the number
 
-Call the number above from any phone. Chama Line asks for your name and PIN. Any member from the page works. A phone call can't ring a second phone on the page, so for the full guarantor flow use option A, or option C.
+Call the number above from any phone. Chama Line asks for your name and PIN. Any member from the page works.
+
+**Dialling in uses a separate demo chama that isn't shown on the page.** Your phone number gets its own copy of the chama, so the call doesn't appear in the page's live feed or books, and it can't ring the page's second phone for a guarantor. To watch a call live on the page, use option C (**Call me**), or option A.
 
 ### Option C: let Chama Line call your mobile
 
-On the demo page, enter your number under **Or let Chama Line call your mobile**. You play the member you picked on your own phone. The guarantor call still rings on the page.
+On the demo page, enter your number under **Or let Chama Line call your mobile**. You play the member you picked on your own phone. The call belongs to your page: it shows in full in the live feed, uses your page's demo chama, and the guarantor call still rings on the page.
 
 ### No microphone?
 
@@ -116,7 +118,7 @@ npm run smoke     # two whole calls: a loan with its guarantor call, and a payme
 npm run mixing    # code-mixed English, Kiswahili and Sheng ("Nataka loan ya elfu ishirini for three months"), a mid-call language switch and a barge-in
 ```
 
-What is measured is the time to first spoken words **from our server, in local tests**: from the caller's words arriving to the first words of the reply leaving the server, before phone speech recognition and the voice are added. On Claude Opus 5.5 at low effort, the median was 0.8 s (815 ms), p90 1.1 s and the slowest 1.6 s, over 33 turns in three runs of these two scripts on 22 Dec 2026. The time on a real phone line is longer and is still to be measured. Before any lookup, the PIN check included, the agent says a short filler such as "Asante, let me check that.", and before switching language it says a short line in the new language, so the caller never waits in silence.
+What is measured is the time to first spoken words **from our server, in local tests**: from the caller's words arriving to the first words of the reply leaving the server, before phone speech recognition and the voice are added. On Claude Opus 5.5 at low effort, the median was under a second (815 ms), p90 1.1 s and the slowest 1.6 s, over 33 turns in three runs of these two scripts on 22 Dec 2026. The time on a real phone line is longer and is still to be measured. Before any lookup, the PIN check included, the agent says a short filler such as "Asante, let me check that.", and before switching language it says a short line in the new language, so the caller never waits in silence.
 
 If the Claude API fails mid-call (an outage, a rate limit, credit running out), the turn is re-run on the offline brain before the caller has heard a word. Later turns stay on it for a short cool-off, so the line keeps talking (`src/agent/fallback.ts`; `/healthz` shows when the backup is active).
 
@@ -134,7 +136,7 @@ Copy `.env.example` to `.env` and fill in:
 
 Host it anywhere that runs a long-lived Node 22 process with WebSockets. Serverless functions won't hold the call socket. **[DEPLOY.md](DEPLOY.md)** has copy-paste commands for Azure App Service (the main host) and a Render fallback (`render.yaml`); **[GO-LIVE.md](GO-LIVE.md)** is the ordered checklist from a Twilio account to a submitted entry. `npm run check:live -- <url>` checks a deployed copy from outside. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`.
 
-If a caller goes quiet, Chama Line asks "Are you still there?" (in the call's language) after 12 seconds of silence, then says goodbye and hangs up 15 seconds later (`IDLE_NUDGE_MS`, `IDLE_HANGUP_MS`). ConversationRelay doesn't report when its voice has finished speaking unless speaker events are on, so the timer starts from an estimate of when the last words finish playing.
+If a caller goes quiet, Chama Line asks "Are you still there?" (in the call's language) after 20 seconds of silence, and says goodbye and hangs up only after a second 20 seconds of silence (`IDLE_NUDGE_MS`, `IDLE_HANGUP_MS`). ConversationRelay doesn't report when its voice has finished speaking unless speaker events are on, so the timer starts from an estimate of when the last words finish playing. The timer pauses while a caller is waiting: during the guarantor's call, and while the page has phone 1 on hold to answer phone 2.
 
 Demo safety limits (all configurable): outbound "call me" only to `+1`, `+44` and `+254` numbers, 20 an hour overall and 4 per visitor; each call is capped at 7 minutes; at most 12 simulator sessions at once. The seeded members' phone numbers are fictional and never dialled.
 
