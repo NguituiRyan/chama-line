@@ -18,7 +18,7 @@ import type { Llm } from "./agent/llm.ts";
 import { memberGreeting, reminderGreeting, speechHints } from "./agent/tools.ts";
 import { parseInbound, type OutboundMessage, type SetupMessage } from "./relay/protocol.ts";
 import { registry } from "./relay/registry.ts";
-import { RelaySession, type Transport } from "./relay/session.ts";
+import { RelaySession, type IdleOptions, type Transport } from "./relay/session.ts";
 import { parseRoute, routeToString, type CallOutcome, type Telephony } from "./telephony.ts";
 import { relayTwiml, sayTwiml } from "./twiml.ts";
 
@@ -28,6 +28,8 @@ export interface AppDeps {
   llm: Llm;
   telephony: Telephony;
   publicDir?: string;
+  /** Silence handling for every call (tests use short timers); defaults to config.idle. */
+  idle?: IdleOptions;
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -309,10 +311,14 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
 
   /** Twilio ConversationRelay. */
   function attachRelay(ws: WebSocket, channel: "phone") {
-    const session = new RelaySession({ books, llm, telephony, transport: transportFor(ws), channel });
+    const session = new RelaySession({ books, llm, telephony, transport: transportFor(ws), channel, idle: deps.idle });
     ws.on("message", (data) => {
-      const msg = parseInbound(data.toString());
-      if (msg) session.handle(msg);
+      try {
+        const msg = parseInbound(data.toString());
+        if (msg) session.handle(msg);
+      } catch (err) {
+        console.error("[relay] message failed", err);
+      }
     });
     ws.on("close", () => session.close());
     ws.on("error", () => session.close());
@@ -336,7 +342,15 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
     };
 
     ws.on("message", (data) => {
-      const msg = parseInbound(data.toString());
+      try {
+        onMessage(data.toString());
+      } catch (err) {
+        console.error("[sim] message failed", err);
+      }
+    });
+
+    function onMessage(raw: string) {
+      const msg = parseInbound(raw);
       if (!msg) return;
       if (!session) {
         if (msg.type !== "setup") return fail("send setup first");
@@ -371,14 +385,14 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
           direction: simCallId ? "outbound-api" : "inbound",
           customParameters: params,
         };
-        session = new RelaySession({ books, llm, telephony, transport, channel: "sim" });
-        session.handle(setup);
+        session = new RelaySession({ books, llm, telephony, transport, channel: "sim", idle: deps.idle });
         // Twilio speaks welcomeGreeting itself; the simulator needs it sent.
         if (greeting) transport.send({ type: "text", token: greeting, last: true });
+        session.handle(setup);
         return;
       }
       session.handle(msg);
-    });
+    }
 
     const done = () => {
       clearTimeout(limit);

@@ -127,6 +127,10 @@ const identifyMember: ToolSpec<z.ZodObject<{ pin: z.ZodString; name: z.ZodOption
       return { verified: false, reason: "wrong_person" };
     }
     ctx.verifiedMemberId = member.id;
+    if (ctx.callerIdMemberId && ctx.callerIdMemberId !== member.id) {
+      // Shared phones are normal; the treasurer still gets an audit line.
+      ledger.noticeToTreasurer(`${member.name} passed the PIN check on a call from ${ledger.member(ctx.callerIdMemberId).name}'s registered phone.`);
+    }
     return {
       verified: true,
       member: { firstName: member.firstName, fullName: member.name, role: member.role, prefersLanguage: member.lang === "sw" ? "Swahili" : "English" },
@@ -265,6 +269,7 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
         lang: g.lang,
         hints: speechHints(ledger),
       });
+      session.ctx.awaitingGuarantorSince = Date.now();
     } catch (err) {
       calling = false;
       reason = err instanceof Error ? err.message : "failed";

@@ -19,6 +19,8 @@ export interface CallContext {
   loanId?: string;
   /** Member line: loans this call is waiting on a guarantor for. */
   watchingLoans: Set<string>;
+  /** When this call started waiting on a guarantor's phone call (the member was asked to hold). */
+  awaitingGuarantorSince?: number;
   /** Demo: where to ring guarantors and reminders (browser phone, simulated phone, judge's mobile). */
   route: Route;
   greeting: string;

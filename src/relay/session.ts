@@ -8,17 +8,27 @@ import type { Ledger } from "../chama/ledger.ts";
 import type { Lang } from "../chama/money.ts";
 import { config } from "../config.ts";
 import { bus, type CallRole, type Channel } from "../events.ts";
-import { isAbort, type ContentBlockParam, type Llm, type LlmStream, type MessageParam, type ToolResultBlockParam, type ToolUseBlock } from "../agent/llm.ts";
+import { isAbort, type ContentBlockParam, type Llm, type LlmResult, type LlmStream, type MessageParam, type ToolResultBlockParam, type ToolUseBlock } from "../agent/llm.ts";
 import { SYSTEM_PROMPTS } from "../agent/prompts.ts";
 import { runTool, toolsFor } from "../agent/tools.ts";
 import { parseRoute, type Telephony } from "../telephony.ts";
 import type { CallContext, SessionApi } from "./context.ts";
-import type { InboundMessage, OutboundMessage, SetupMessage } from "./protocol.ts";
+import type { InboundMessage, InfoMessage, OutboundMessage, SetupMessage } from "./protocol.ts";
 import { registry } from "./registry.ts";
 
 export interface Transport {
   send(msg: OutboundMessage): void;
   close(): void;
+}
+
+/** What to do when the caller goes quiet. See config.idle. */
+export interface IdleOptions {
+  /** Silence after Chama Line's voice stops before "Are you still there?"; 0 turns silence handling off. */
+  nudgeMs: number;
+  /** Further silence after that question before a goodbye and hang-up. */
+  hangupMs: number;
+  /** Estimated speaking time per character sent to the voice. */
+  msPerChar: number;
 }
 
 export interface SessionDeps {
@@ -27,9 +37,39 @@ export interface SessionDeps {
   telephony: Telephony;
   transport: Transport;
   channel: Channel;
+  /** Defaults to config.idle (off on the simulator unless IDLE_SIM=1). */
+  idle?: IdleOptions;
 }
 
 const MAX_TOOL_ROUNDS = 6;
+/** One caller turn longer than this (about a minute of speech) is cut, so a runaway transcript can't flood the model. */
+export const MAX_PROMPT_CHARS = 1000;
+/** The voice takes a moment to start when it was quiet. */
+const VOICE_START_MS = 300;
+/** Hold the silence timer for at most this long while a guarantor's phone call is under way. */
+const GUARANTOR_WAIT_MAX_MS = 4 * 60_000;
+
+/** Fixed lines the server says itself, without the model. */
+export const LINES: Record<string, Record<Lang, string>> = {
+  stillThere: { en: "Are you still there?", sw: "Bado uko hapo?" },
+  idleBye: {
+    en: "I can't hear you, so I'll end the call now. Please call again any time. Goodbye.",
+    sw: "Sikusikii, kwa hivyo nitakata simu sasa. Karibu upige tena wakati wowote. Kwaheri.",
+  },
+  trouble: {
+    en: "Sorry, I'm having a little trouble on my side. Please say that again in a moment.",
+    sw: "Samahani, nina tatizo kidogo upande wangu. Tafadhali rudia baada ya muda mfupi.",
+  },
+  refusal: {
+    en: "Sorry, I can't help with that one. Is there anything else about your chama?",
+    sw: "Samahani, siwezi kusaidia na hilo. Kuna jambo lingine kuhusu chama?",
+  },
+  sayAgain: { en: "Sorry, could you say that again?", sw: "Samahani, unaweza kurudia?" },
+  locked: {
+    en: "I'm sorry, that's too many wrong PINs, so I can't go on with this call. The treasurer has been told. Goodbye.",
+    sw: "Samahani, PIN imekosewa mara nyingi, kwa hivyo siwezi kuendelea. Mweka hazina amejulishwa. Kwaheri.",
+  },
+};
 
 export class RelaySession implements SessionApi {
   ctx!: CallContext;
@@ -52,43 +92,78 @@ export class RelaySession implements SessionApi {
   private ended = false;
   private firstTurn = true;
   private startedAt = Date.now();
+  /** Estimate of when Chama Line's voice falls silent (performance.now() time). */
+  private speechEndsAt = 0;
+  private idleTimer: NodeJS.Timeout | null = null;
+  /** 0: next silence gets "Are you still there?"; 1: next silence ends the call. */
+  private idleStage: 0 | 1 = 0;
+  private endTimer: NodeJS.Timeout | null = null;
+  private readonly idle: IdleOptions;
 
-  constructor(private deps: SessionDeps) {}
+  constructor(private deps: SessionDeps) {
+    this.idle = deps.idle ?? (deps.channel === "sim" && !config.idle.sim ? { ...config.idle, nudgeMs: 0 } : config.idle);
+  }
+
+  /** Timers this call still holds (for leak tests). */
+  get timersPending(): number {
+    return [this.dtmfTimer, this.idleTimer, this.endTimer].filter(Boolean).length;
+  }
 
   // ------------------------------------------------------------------ inbound
 
   handle(msg: InboundMessage) {
     if (this.ended) return;
+    if (msg.type === "setup") {
+      // One setup per call. A second one (a buggy or hostile simulator client) must not swap the books or the role.
+      if (this.ctx) return void console.warn(`[relay ${this.ctx.callId}] ignored a second setup message`);
+      return this.onSetup(msg);
+    }
+    if (!this.ctx) return;
     switch (msg.type) {
-      case "setup":
-        return this.onSetup(msg);
       case "prompt": {
-        if (msg.last === false) return; // partial transcript
-        const text = msg.voicePrompt?.trim();
-        if (!text || !this.ctx) return;
-        bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text, lang: msg.lang });
+        if (this.ctx.endRequested) return; // already saying goodbye
+        const text = msg.voicePrompt.trim();
+        if (msg.last === false) {
+          // A partial transcript (partialPrompts="true"): the caller is mid-sentence, so this isn't silence.
+          if (text) this.callerActive();
+          return;
+        }
+        if (!text) return;
+        this.callerActive();
+        const said = text.length > MAX_PROMPT_CHARS ? `${text.slice(0, MAX_PROMPT_CHARS)} [the rest of this very long turn was cut off]` : text;
+        bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: said, lang: msg.lang });
         this.promptAt = performance.now();
-        this.pending.push({ type: "text", text });
+        this.pending.push({ type: "text", text: said });
         return void this.kick(true);
       }
       case "interrupt": {
-        if (!this.ctx) return;
         const heard = msg.utteranceUntilInterrupt?.trim();
+        this.speechEndsAt = performance.now(); // Twilio has stopped the voice
+        if (this.ctx.endRequested) return; // talking over the goodbye doesn't reopen the call
         this.notes.push({
           type: "text",
           text: heard ? `[The caller interrupted you. They only heard: "${heard}"]` : "[The caller interrupted you before hearing your reply.]",
         });
         if (this.running) this.abortTurn();
+        this.callerActive();
         return;
       }
       case "dtmf": {
-        if (!this.ctx || !/^[0-9*#]$/.test(msg.digit)) return;
+        if (this.ctx.endRequested || !/^[0-9*#]$/.test(msg.digit)) return;
+        // Keys pressed over the voice stop it (interruptible="any"); stop the reply being written too.
+        if (!this.dtmf && (this.running || this.speechEndsAt > performance.now())) {
+          this.notes.push({ type: "text", text: "[The caller started pressing keys while you were speaking, so your voice stopped.]" });
+          if (this.running) this.abortTurn();
+        }
+        this.callerActive();
         this.dtmf += msg.digit;
         if (this.dtmfTimer) clearTimeout(this.dtmfTimer);
+        this.dtmfTimer = null;
         const flush = () => {
+          this.dtmfTimer = null;
           const digits = this.dtmf.replace(/#$/, "");
           this.dtmf = "";
-          if (!digits) return;
+          if (!digits || this.ended) return;
           bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: `[keypad ${"•".repeat(digits.length)}]` });
           this.promptAt = performance.now();
           this.pending.push({ type: "text", text: `[Caller typed on the keypad: ${digits.split("").join(" ")}]` });
@@ -99,8 +174,10 @@ export class RelaySession implements SessionApi {
         return;
       }
       case "error":
-        console.warn(`[relay ${this.ctx?.callId ?? "?"}] error from Twilio: ${msg.description}`);
+        console.warn(`[relay ${this.ctx.callId}] error from Twilio: ${msg.description}`);
         return;
+      case "info":
+        return this.onInfo(msg);
       default:
         return;
     }
@@ -142,12 +219,29 @@ export class RelaySession implements SessionApi {
       label: who ? `${ledger.member(who).name}${role === "member" ? "" : ` (${role})`}` : msg.from || "Unknown caller",
       owner: this.owner(),
     });
-    if (this.ctx.greeting) bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: this.ctx.greeting, lang });
+    if (this.ctx.greeting) {
+      bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: this.ctx.greeting, lang });
+      // Twilio (or the simulator) speaks the greeting as the call connects.
+      this.voiceQueued(this.ctx.greeting);
+    }
+    this.armIdle(0);
+  }
+
+  /** Speaker events (only if the TwiML asked for them) say exactly when the voice stops. */
+  private onInfo(msg: InfoMessage) {
+    if (msg.name === "agentSpeaking" && msg.value === "off") {
+      this.speechEndsAt = performance.now();
+      if (this.idleTimer) this.armIdle(this.idleStage);
+    } else if (msg.name === "clientSpeaking") {
+      if (msg.value === "on") this.clearIdle();
+      else if (msg.value === "off" && !this.running) this.armIdle(0);
+    }
   }
 
   /** Another call (or the platform) has news for this caller. */
   injectEvent(text: string) {
-    if (this.ended) return;
+    if (this.ended || !this.ctx || this.ctx.endRequested) return;
+    this.ctx.awaitingGuarantorSince = undefined;
     this.pending.push({ type: "text", text: `<system_event>${text}</system_event>` });
     void this.kick(false);
   }
@@ -164,7 +258,8 @@ export class RelaySession implements SessionApi {
     if (this.ended) return;
     this.ended = true;
     this.abortTurn();
-    if (this.dtmfTimer) clearTimeout(this.dtmfTimer);
+    for (const t of [this.dtmfTimer, this.idleTimer, this.endTimer]) if (t) clearTimeout(t);
+    this.dtmfTimer = this.idleTimer = this.endTimer = null;
     if (this.ctx) {
       registry.remove(this.ctx.callId);
       bus.emit({
@@ -186,6 +281,83 @@ export class RelaySession implements SessionApi {
     return r.kind === "sim" ? r.pageId : r.kind === "client" ? r.identity.replace(/^web-/, "") : undefined;
   }
 
+  // ------------------------------------------------------------------ voice and silence
+
+  /** Text sent to the voice: it plays after whatever is already queued. */
+  private voiceQueued(text: string) {
+    if (!text) return;
+    const now = performance.now();
+    const start = this.speechEndsAt > now ? this.speechEndsAt : now + VOICE_START_MS;
+    this.speechEndsAt = start + text.length * this.idle.msPerChar;
+  }
+
+  private say(token: string, last: boolean) {
+    this.deps.transport.send({ type: "text", token, last });
+    this.voiceQueued(token);
+  }
+
+  private clearIdle() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+  }
+
+  /** Starts the silence timer, counted from when the voice should fall quiet. */
+  private armIdle(stage: 0 | 1) {
+    this.clearIdle();
+    this.idleStage = stage;
+    if (!this.idle.nudgeMs || this.ended || !this.ctx || this.ctx.endRequested) return;
+    const quietIn = Math.max(0, this.speechEndsAt - performance.now());
+    this.idleTimer = setTimeout(() => this.onIdle(), quietIn + (stage === 0 ? this.idle.nudgeMs : this.idle.hangupMs));
+  }
+
+  /**
+   * The caller spoke or pressed a key: the silence count starts again. Twilio only
+   * passes on speech or keys while Chama Line is quiet, or after stopping its voice
+   * for them (reportInputDuringAgentSpeech="none", interruptible="any"), so the voice
+   * is quiet now.
+   */
+  private callerActive() {
+    this.speechEndsAt = Math.min(this.speechEndsAt, performance.now());
+    this.armIdle(0);
+  }
+
+  private onIdle() {
+    this.idleTimer = null;
+    if (this.ended || this.ctx.endRequested) return;
+    // A reply is being written, or keypad digits are about to be read: not silence. The turn re-arms when it ends.
+    if (this.running || this.dtmf) return;
+    const since = this.ctx.awaitingGuarantorSince;
+    if (since && Date.now() - since < GUARANTOR_WAIT_MAX_MS) return this.armIdle(this.idleStage); // the member was asked to hold
+    const lang = this.ctx.lang;
+    if (this.idleStage === 0) {
+      const line = LINES.stillThere![lang];
+      this.say(line, true);
+      this.flushTranscript(line, false);
+      this.notes.push({ type: "text", text: `[The caller had been silent for a while, so Chama Line asked: "${line}"]` });
+      return this.armIdle(1);
+    }
+    const bye = LINES.idleBye![lang];
+    this.say(bye, true);
+    this.flushTranscript(bye, false);
+    this.ctx.endRequested = { reason: "caller silent" };
+    this.scheduleEnd();
+  }
+
+  /** Hands the call back to Twilio once the goodbye has had time to play. */
+  private scheduleEnd() {
+    if (this.endTimer || this.ended) return;
+    this.clearIdle();
+    const wait = Math.min(12_000, Math.max(0, this.speechEndsAt - performance.now()) + 500);
+    const reason = this.ctx.endRequested?.reason ?? "ended";
+    this.endTimer = setTimeout(() => {
+      this.endTimer = null;
+      if (this.ended) return;
+      this.deps.transport.send({ type: "end", handoffData: JSON.stringify({ reason, verifiedMember: this.ctx.verifiedMemberId ?? null }) });
+      this.close();
+      this.deps.transport.close();
+    }, wait);
+  }
+
   // ------------------------------------------------------------------ turns
 
   private abortTurn() {
@@ -205,6 +377,8 @@ export class RelaySession implements SessionApi {
         this.again = false;
         if (this.pending.length && !this.ended) await this.runTurn();
       } while ((this.again || this.pending.length > 0) && !this.ended);
+    } catch (err) {
+      console.error(`[relay ${this.ctx.callId}] turn failed`, err);
     } finally {
       this.running = false;
     }
@@ -223,7 +397,7 @@ export class RelaySession implements SessionApi {
     ];
     if (c.role === "member") {
       if (expected) lines.push(`The caller chose ${expected.name} on the Chama Line demo page; ask for the PIN to confirm.`);
-      else if (byCallerId) lines.push(`Caller ID matches member ${byCallerId.name}; ask for the PIN to confirm.`);
+      else if (byCallerId) lines.push(`Caller ID matches member ${byCallerId.name}; ask for the PIN to confirm. Phones are often shared: if the caller says they are someone else, pass that name to identify_member.`);
       else lines.push("Caller ID does not match a member; ask for their name and PIN.");
       if (c.route.kind === "none") lines.push("Note: on this call, guarantors may not be reachable by phone; if so the treasurer follows up.");
     } else if (expected) {
@@ -243,7 +417,6 @@ export class RelaySession implements SessionApi {
   }
 
   private async runTurn() {
-    const { llm, transport } = this.deps;
     this.aborted = false;
     const blocks = [...this.notes.splice(0), ...this.pending.splice(0)];
     if (this.firstTurn) {
@@ -255,61 +428,59 @@ export class RelaySession implements SessionApi {
     const triggeredAt = this.promptAt;
     this.promptAt = 0;
     let firstWordAt = 0;
+    const lang = () => this.ctx.lang;
     const system = SYSTEM_PROMPTS[this.ctx.role];
     const tools = toolsFor(this.ctx.role);
-    let spokenSegment = "";
+    /** Everything the caller has been sent this turn, across tool rounds. */
     let spokenTurn = "";
+    /** What the last model round said (after any tools ran). */
+    let lastSegment = "";
+    const add = (seg: string) => (spokenTurn = spokenTurn && seg ? `${spokenTurn} ${seg}` : spokenTurn + seg);
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const stream = llm.stream({ system, tools, messages: this.messages });
+      const stream = this.deps.llm.stream({ system, tools, messages: this.messages });
       this.current = stream;
-      spokenSegment = "";
+      let segment = "";
       stream.onText((delta) => {
         if (this.aborted || this.ended) return;
         if (!firstWordAt && delta.trim()) firstWordAt = performance.now();
-        spokenSegment += delta;
-        transport.send({ type: "text", token: delta, last: false });
+        segment += delta;
+        this.say(delta, false);
       });
 
-      let result;
+      let result: LlmResult;
       try {
         result = await stream.final();
       } catch (err) {
         this.current = null;
-        if (this.aborted || isAbort(err)) {
-          this.flushTranscript(`${spokenTurn} ${spokenSegment}`, true);
-          return;
-        }
+        add(segment);
+        if (this.aborted || this.ended || isAbort(err)) return this.stopped(spokenTurn);
         console.error(`[relay ${this.ctx.callId}] LLM error`, err);
-        const sorry =
-          this.ctx.lang === "sw"
-            ? "Samahani, nina tatizo kidogo upande wangu. Tafadhali rudia baada ya muda mfupi."
-            : "Sorry, I'm having a little trouble on my side. Please say that again in a moment.";
-        transport.send({ type: "text", token: sorry, last: true });
-        this.flushTranscript(sorry, false);
-        return;
+        return this.giveUp(spokenTurn, LINES.trouble![lang()], "Your last reply failed on our side and was not saved.");
       }
       this.current = null;
-      if (this.aborted) {
-        this.flushTranscript(`${spokenTurn} ${spokenSegment}`, true);
-        return;
-      }
+      add(segment);
+      lastSegment = segment;
+      if (this.aborted || this.ended) return this.stopped(spokenTurn);
 
-      // Keep the assistant turn exactly as returned (thinking blocks included).
-      this.messages.push({ role: "assistant", content: result.content as ContentBlockParam[] });
-      spokenTurn = spokenTurn && spokenSegment ? `${spokenTurn} ${spokenSegment}` : spokenTurn + spokenSegment;
-
+      const stop = result.stopReason;
       const toolUses = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
-      if (result.stopReason === "refusal" && !spokenSegment) {
-        const line = this.ctx.lang === "sw" ? "Samahani, siwezi kusaidia na hilo. Kuna jambo lingine la chama?" : "Sorry, I can't help with that one. Is there anything else about your chama?";
-        transport.send({ type: "text", token: line, last: true });
-        spokenTurn += line;
-        break;
+      // A refused or cut-off reply stays out of the history: a cut-off one can end in a half-written tool call,
+      // and a refused one is discarded. The next turn is told what the caller heard instead.
+      if (stop === "refusal") return this.giveUp(spokenTurn, LINES.refusal![lang()], "Your last reply was declined by a safety check and not saved.");
+      if (stop === "max_tokens" || stop === "model_context_window_exceeded" || (toolUses.length > 0 && stop !== "tool_use")) {
+        return this.giveUp(spokenTurn, LINES.trouble![lang()], "Your last reply was cut off and not saved.");
       }
-      if (result.stopReason !== "tool_use" || toolUses.length === 0) break;
+
+      // Keep the assistant turn exactly as returned (thinking blocks included). A turn with no words and no
+      // tool call is left out: there is nothing to keep, and the API refuses empty assistant turns.
+      if (segment.trim() || toolUses.length || result.content.some((b) => b.type === "text" && b.text.trim())) {
+        this.messages.push({ role: "assistant", content: result.content as ContentBlockParam[] });
+      }
+      if (stop !== "tool_use" || toolUses.length === 0) break;
 
       // Let the filler ("One moment") play while tools run.
-      if (spokenSegment.trim()) transport.send({ type: "text", token: "", last: true });
+      if (segment.trim()) this.deps.transport.send({ type: "text", token: "", last: true });
 
       const results: ToolResultBlockParam[] = await Promise.all(
         toolUses.map(async (tu) => {
@@ -320,27 +491,46 @@ export class RelaySession implements SessionApi {
       );
       // Always pair tool_use with tool_result, even if the caller barged in meanwhile.
       this.messages.push({ role: "user", content: results });
-      if (this.aborted || this.ended) {
-        this.flushTranscript(spokenTurn, true);
-        return;
-      }
+      if (this.aborted || this.ended) return this.stopped(spokenTurn);
       if (this.ctx.endRequested) break;
     }
 
-    transport.send({ type: "text", token: "", last: true });
-    this.flushTranscript(spokenTurn, false, triggeredAt && firstWordAt ? Math.round(firstWordAt - triggeredAt) : undefined);
-
-    if (this.ctx.endRequested && !this.ended) {
-      // Give the goodbye time to play before handing the call back.
-      const wait = Math.min(9000, 600 + spokenSegment.length * 60);
-      const reason = this.ctx.endRequested.reason;
-      setTimeout(() => {
-        if (this.ended) return;
-        transport.send({ type: "end", handoffData: JSON.stringify({ reason, verifiedMember: this.ctx.verifiedMemberId ?? null }) });
-        this.close();
-        transport.close();
-      }, wait);
+    // Server-side backstop: a locked call ends even if the model forgot to call end_call.
+    if (this.ctx.locked && !this.ctx.endRequested) {
+      if (!lastSegment.trim()) {
+        const line = LINES.locked![lang()];
+        this.say(line, false);
+        add(line);
+      }
+      this.ctx.endRequested = { reason: "pin locked" };
     }
+    // Someone who spoke is never met with silence.
+    if (!spokenTurn.trim() && triggeredAt && !this.ctx.endRequested) {
+      const line = LINES.sayAgain![lang()];
+      this.say(line, false);
+      add(line);
+      this.notes.push({ type: "text", text: `[Your last reply had no words, so Chama Line said: "${line}"]` });
+    }
+
+    this.deps.transport.send({ type: "text", token: "", last: true });
+    this.flushTranscript(spokenTurn, false, triggeredAt && firstWordAt ? Math.round(firstWordAt - triggeredAt) : undefined);
+    if (this.ctx.endRequested) this.scheduleEnd();
+    else this.armIdle(0);
+  }
+
+  /** A turn cut short by the caller (or by hanging up). A goodbye already decided still ends the call. */
+  private stopped(spokenSoFar: string) {
+    this.flushTranscript(spokenSoFar, true);
+    if (this.ctx.endRequested) this.scheduleEnd();
+  }
+
+  /** Ends a turn whose model output can't be used: says a fixed line, and tells the model next turn what was heard. */
+  private giveUp(spokenSoFar: string, line: string, why: string) {
+    this.say(line, true);
+    const heard = spokenSoFar.trim() ? `${spokenSoFar.trim()} ${line}` : line;
+    this.flushTranscript(heard, false);
+    this.notes.push({ type: "text", text: `[${why} The caller heard: "${heard}"]` });
+    this.armIdle(0);
   }
 
   private flushTranscript(text: string, interrupted: boolean, firstWordMs?: number) {

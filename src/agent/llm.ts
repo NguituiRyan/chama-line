@@ -17,9 +17,18 @@ export interface LlmRequest {
   messages: MessageParam[];
 }
 
+export interface LlmUsage {
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
+}
+
 export interface LlmResult {
   content: ContentBlock[];
   stopReason: string | null;
+  /** Token counts, when the brain reports them (Claude does; the offline brain doesn't). */
+  usage?: LlmUsage;
 }
 
 export interface LlmStream {
@@ -73,7 +82,12 @@ export class ClaudeLlm implements Llm {
       },
       final: async () => {
         const msg = await stream.finalMessage();
-        return { content: msg.content, stopReason: msg.stop_reason };
+        const u = msg.usage;
+        return {
+          content: msg.content,
+          stopReason: msg.stop_reason,
+          usage: { input: u.input_tokens, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, output: u.output_tokens },
+        };
       },
       abort: () => stream.abort(),
     };

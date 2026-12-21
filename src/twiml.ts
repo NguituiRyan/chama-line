@@ -43,6 +43,7 @@ export function relayTwiml(o: RelayTwimlOptions): string {
     interruptible: "any",
     dtmfDetection: "true",
     hints: o.hints?.join(","),
+    events: config.relay.speakerEvents ? "speaker-events" : undefined,
   });
   const languages = (["en", "sw"] as const)
     .map(

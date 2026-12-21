@@ -19,7 +19,8 @@ export const registry = {
   count() {
     return calls.size;
   },
+  /** Calls that can still hear news about this loan (a call saying goodbye can't). */
   watching(loanId: string): LiveCall[] {
-    return [...calls.values()].filter((c) => c.ctx.watchingLoans.has(loanId));
+    return [...calls.values()].filter((c) => c.ctx.watchingLoans.has(loanId) && !c.ctx.endRequested);
   },
 };

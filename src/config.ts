@@ -45,6 +45,26 @@ export const config = {
     speechModel: env("SPEECH_MODEL", "nova-3-general"),
   },
 
+  /**
+   * A caller who goes quiet. ConversationRelay sends no "finished speaking"
+   * event unless the TwiML asks for speaker events, so the server keeps its own
+   * estimate of when Chama Line's voice stops (characters sent x IDLE_MS_PER_CHAR),
+   * then asks "Are you still there?" after IDLE_NUDGE_MS of silence and says
+   * goodbye and hangs up after a further IDLE_HANGUP_MS. IDLE_NUDGE_MS=0 turns it off.
+   */
+  idle: {
+    nudgeMs: Number(env("IDLE_NUDGE_MS", "12000")),
+    hangupMs: Number(env("IDLE_HANGUP_MS", "15000")),
+    msPerChar: Number(env("IDLE_MS_PER_CHAR", "70")),
+    /** The page's typed simulator: people read and type slowly, so it is off there by default. */
+    sim: env("IDLE_SIM") === "1",
+  },
+
+  relay: {
+    /** Ask Twilio for agentSpeaking/clientSpeaking events (TwiML events="speaker-events"); sharpens the silence timer. */
+    speakerEvents: env("RELAY_SPEAKER_EVENTS") === "1",
+  },
+
   demo: {
     callMePrefixes: env("CALL_ME_ALLOWED_PREFIXES", "+1,+44,+254").split(",").map((s) => s.trim()).filter(Boolean),
     callMeMaxPerHour: Number(env("CALL_ME_MAX_PER_HOUR", "20")),

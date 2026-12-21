@@ -37,7 +37,9 @@ const llm: Llm = {
       final: async () => {
         const r = await inner.final();
         const kinds = r.content.map((b) => (b.type === "tool_use" ? `tool:${b.name}` : b.type)).join(",");
-        reqLog.push(`    model request: first text ${firstText ? `${Math.round(firstText)}ms` : "none"}, done ${Math.round(performance.now() - t0)}ms [${kinds}]`);
+        const u = r.usage;
+        const tokens = u ? `, in ${u.input}+cache ${u.cacheRead} read/${u.cacheWrite} written, out ${u.output}` : "";
+        reqLog.push(`    model request: first text ${firstText ? `${Math.round(firstText)}ms` : "none"}, done ${Math.round(performance.now() - t0)}ms [${kinds}]${tokens}`);
         return r;
       },
     };
