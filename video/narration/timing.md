@@ -23,7 +23,7 @@ npx hyperframes tts --text-file NN-slug.txt --voice af_heart -o NN-slug.wav
 | N05 | `05-kiswahili.wav` | 17 | 6.93 | 1:27.2 | Members can also use Kiswahili. Ask, and Chama Line switches language mid-call, for listening and for speaking. |
 | N06 | `06-barge-in.wav` | 10 | 2.47 | 1:46.6 | And if you talk over it, it stops and listens. |
 | N07 | `07-architecture.wav` | 68 | 23.96 | 1:54.6 | Twilio ConversationRelay handles the call: speech to text, text to speech, interruptions and the keypad. Each turn goes over a WebSocket to the server, where Claude streams its reply and calls tools on the chama's ledger. The money rules live in code, not in the prompt. For a loan, the server places a second call through Twilio, and the guarantor's answer goes straight into the borrower's live call. |
-| N08 | `08-speed.wav` | 31 | 9.73 | 2:19.1 | In our local tests, the server had its first spoken words ready in about seven to nine tenths of a second. Before any lookup, Chama Line says a few words first. |
+| N08 | `08-speed.wav` | 28 | 8.75 | 2:19.1 | In our local tests, the server usually had its first spoken words ready in under a second. Before any lookup, Chama Line says a few words first. |
 | N09 | `09-close.wav` | 27 | 7.87 | 2:29.3 | Chama Line. Any phone, and a guarantor who can say yes in the middle of your call. Try it on the demo page, or call the number. |
 | | **Total narration** | | **92.2** | | |
 
@@ -61,3 +61,6 @@ That leaves **9.3 s of headroom** before 2:50, and 19.3 s before the hard 3:00 l
 | N08 | 2:19.1 | 2:29.3 | 10.2 | narration | Local test card |
 | N09 | 2:29.3 | 2:37.7 | 8.4 | narration | End card (+ optional F10 handset, muted) |
 | END | 2:37.7 | 2:40.7 | 3.0 | card | End card hold, Built by Rytrix |
+
+
+> 22 Dec: N08 re-worded to "under a second" (an independent judge measured medians of 0.92–0.93 s, so "0.7–0.9 s" was too tight) and re-generated: 8.75 s, 0.98 s shorter. It still sits in its 10.2 s slot; the film's total drops to about 2:39.7.

@@ -1,1 +1,1 @@
-In our local tests, the server had its first spoken words ready in about seven to nine tenths of a second. Before any lookup, Chama Line says a few words first.
+In our local tests, the server usually had its first spoken words ready in under a second. Before any lookup, Chama Line says a few words first.
