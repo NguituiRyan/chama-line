@@ -80,9 +80,9 @@ export class Telephony {
     if (!twilioEnabled()) throw new Error("no-route");
     if (route.kind === "client" && !browserCallingEnabled()) throw new Error("no-route");
     const to = route.kind === "client" ? `client:${route.identity}` : route.number;
-    const params = { ...call.params, role: call.role };
+    const params: Record<string, string> = { ...call.params, role: call.role, lang: call.lang, greeting: call.greeting };
     const status = new URL(`${config.publicUrl}/twiml/status`);
-    for (const [k, v] of Object.entries(params)) status.searchParams.set(k, v);
+    for (const k of ["role", "loanId", "memberId"]) if (params[k]) status.searchParams.set(k, params[k]!);
     const created = await client().calls.create({
       to,
       from: config.twilio.phoneNumber,

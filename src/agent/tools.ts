@@ -62,6 +62,12 @@ export function guarantorGreeting(g: Member, chamaName: string): string {
     : `Hello, this is Chama Line, the phone assistant for ${chamaName}. Am I speaking with ${g.firstName}?`;
 }
 
+export function memberGreeting(m: Member | undefined, chamaName: string): string {
+  if (m?.lang === "sw") return `Karibu Chama Line ya ${chamaName}. Habari ${m.firstName}! Ili kulinda akaunti yako, tafadhali sema au bonyeza PIN yako ya tarakimu nne.`;
+  if (m) return `Welcome to Chama Line for ${chamaName}. Hi ${m.firstName}! To keep your account safe, please say or type your four-digit PIN.`;
+  return `Welcome to Chama Line for ${chamaName}. You can speak English or Kiswahili. Please tell me your name and your four-digit PIN.`;
+}
+
 export function reminderGreeting(m: Member, chamaName: string): string {
   return m.lang === "sw"
     ? `Habari, hapa ni Chama Line kutoka ${chamaName}. Naongea na ${m.firstName}?`

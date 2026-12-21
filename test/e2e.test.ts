@@ -1,0 +1,207 @@
+// End to end without Twilio: the real server, two simulated phones over /sim,
+// and the offline scripted brain standing in for Claude.
+
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import WebSocket from "ws";
+import { createApp } from "../src/app.ts";
+import { ScriptedLlm } from "../src/agent/scripted.ts";
+import { createDemoLedger } from "../src/chama/seed.ts";
+import { bus, type LiveEvent } from "../src/events.ts";
+import { Telephony } from "../src/telephony.ts";
+
+const ledger = createDemoLedger(() => new Date("2027-01-12T09:00:00Z"));
+const telephony = new Telephony();
+const app = createApp({ ledger, llm: new ScriptedLlm(1), telephony });
+let base = "";
+const events: LiveEvent[] = [];
+bus.on((e) => void events.push(e));
+
+before(async () => {
+  await new Promise<void>((r) => app.server.listen(0, r));
+  base = `ws://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+});
+after(() => app.close());
+
+type Msg = { type: string; token?: string; last?: boolean; description?: string };
+
+class Phone {
+  ws: WebSocket;
+  inbox: Msg[] = [];
+  private cursor = 0;
+  constructor() {
+    this.ws = new WebSocket(`${base}/sim`);
+    this.ws.on("message", (d) => this.inbox.push(JSON.parse(d.toString())));
+  }
+  open() {
+    return new Promise<void>((r, j) => {
+      this.ws.once("open", () => r());
+      this.ws.once("error", j);
+    });
+  }
+  send(m: unknown) {
+    this.ws.send(JSON.stringify(m));
+  }
+  say(text: string) {
+    this.send({ type: "prompt", voicePrompt: text, lang: "en-US", last: true });
+  }
+  /** Waits for the next complete reply (tokens up to last:true) and returns its text. */
+  async reply(timeout = 4000): Promise<string> {
+    const end = Date.now() + timeout;
+    let text = "";
+    while (Date.now() < end) {
+      while (this.cursor < this.inbox.length) {
+        const m = this.inbox[this.cursor++]!;
+        if (m.type === "text") {
+          text += m.token ?? "";
+          if (m.last && text.trim()) return text.trim();
+        }
+        if (m.type === "error") throw new Error(m.description);
+      }
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error(`no reply; got so far: ${JSON.stringify(text)}`);
+  }
+  /** Reads replies until one matches (events from other calls arrive between turns). */
+  async replyMatching(re: RegExp, tries = 6): Promise<string> {
+    const seen: string[] = [];
+    for (let i = 0; i < tries; i++) {
+      const r = await this.reply(8000);
+      if (re.test(r)) return r;
+      seen.push(r);
+    }
+    throw new Error(`no reply matched ${re}; saw ${JSON.stringify(seen)}`);
+  }
+  async until(pred: (m: Msg) => boolean, timeout = 12000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const hit = this.inbox.slice(this.cursor).find(pred);
+      if (hit) return hit;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error("timed out");
+  }
+}
+
+async function waitEvent<T extends LiveEvent["type"]>(type: T, pred: (e: Extract<LiveEvent, { type: T }>) => boolean = () => true, timeout = 3000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const e = events.find((x) => x.type === type && pred(x as Extract<LiveEvent, { type: T }>));
+    if (e) return e as Extract<LiveEvent, { type: T }>;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error(`no ${type} event`);
+}
+
+test("member call: greeting, PIN on the keypad, statement", async () => {
+  const p = new Phone();
+  await p.open();
+  p.send({ type: "setup", customParameters: { memberId: "wanjiru", route: "sim:page-one" } });
+  assert.match(await p.reply(), /Hi Wanjiru!.*PIN/);
+  for (const d of "1234") p.send({ type: "dtmf", digit: d });
+  assert.match(await p.reply(), /^One moment\./);
+  assert.match(await p.reply(), /Thank you, Wanjiru/);
+  p.say("What is my balance?");
+  await p.reply(); // filler
+  const statement = await p.reply();
+  assert.match(statement, /You have saved twenty thousand shillings/);
+  assert.match(statement, /January contribution of five thousand shillings is due/);
+  p.ws.close();
+});
+
+test("account tools are refused until the PIN is right", async () => {
+  const p = new Phone();
+  await p.open();
+  p.send({ type: "setup", customParameters: { memberId: "mutua", route: "" } });
+  await p.reply();
+  p.say("nine nine nine nine");
+  await p.reply();
+  // Mutua prefers Swahili, so Chama Line answers him in Swahili.
+  assert.match(await p.reply(), /PIN hiyo haikulingana. Umebaki na nafasi 2/);
+  p.ws.close();
+});
+
+test("interrupting stops the reply mid-sentence", async () => {
+  const slowApp = createApp({ ledger, llm: new ScriptedLlm(40), telephony: new Telephony() });
+  await new Promise<void>((r) => slowApp.server.listen(0, r));
+  const ws = new WebSocket(`ws://127.0.0.1:${(slowApp.server.address() as AddressInfo).port}/sim`);
+  const got: Msg[] = [];
+  ws.on("message", (d) => void got.push(JSON.parse(d.toString())));
+  await new Promise((r) => ws.once("open", r));
+  ws.send(JSON.stringify({ type: "setup", customParameters: { memberId: "brian" } }));
+  await new Promise((r) => setTimeout(r, 50));
+  ws.send(JSON.stringify({ type: "prompt", voicePrompt: "hello there", last: true }));
+  await new Promise((r) => setTimeout(r, 130)); // a few words in
+  ws.send(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: "Please tell" }));
+  await new Promise((r) => setTimeout(r, 60)); // let words already on the wire land
+  const before = got.length;
+  await new Promise((r) => setTimeout(r, 400));
+  const tokensAfter = got.slice(before).filter((m) => m.type === "text" && m.token);
+  assert.equal(tokensAfter.length, 0, "no more words after the interrupt");
+  const cut = events.find((e) => e.type === "transcript" && e.speaker === "agent" && e.text.endsWith("…"));
+  assert.ok(cut, "transcript marks the cut-off reply");
+  ws.close();
+  await slowApp.close();
+});
+
+test("loan with a live guarantor call: the guarantor's yes reaches the borrower's call", async () => {
+  const member = new Phone();
+  await member.open();
+  member.send({ type: "setup", customParameters: { memberId: "wanjiru", route: "sim:page-two" } });
+  await member.reply();
+  member.say("my pin is 1 2 3 4");
+  await member.reply();
+  await member.reply();
+  member.say("I'd like a loan of 30,000 over 3 months");
+  await member.reply();
+  assert.match(await member.reply(), /You can borrow thirty thousand shillings over 3 months.*Who will be your guarantor/);
+  member.say("Akinyi");
+  await member.reply();
+  assert.match(await member.reply(), /calling Akinyi right now/);
+
+  const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-two");
+  assert.equal(ring.call.role, "guarantor");
+
+  const guarantor = new Phone();
+  await guarantor.open();
+  guarantor.send({ type: "setup", customParameters: { simCallId: ring.call.simCallId } });
+  assert.match(await guarantor.reply(), /Am I speaking with Akinyi/);
+  guarantor.say("yes it's me");
+  assert.match(await guarantor.reply(), /PIN/);
+  guarantor.say("2468");
+  await guarantor.reply();
+  await guarantor.reply();
+  assert.match(await guarantor.reply(), /Wanjiru has asked to borrow thirty thousand shillings over 3 months.*Do you accept/);
+  guarantor.say("yes I accept");
+
+  const update = await member.replyMatching(/^Update:/);
+  assert.match(update, /Akinyi has just accepted/i);
+  const loan = ledger.loans.find((l) => l.memberId === "wanjiru")!;
+  assert.equal(loan.status, "awaiting_treasurer");
+  assert.ok(ledger.notices.some((n) => /Akinyi/.test(n.text) && /accept/i.test(n.text)));
+
+  // The guarantor's call ends itself after saying goodbye.
+  await guarantor.until((m) => m.type === "end");
+  member.ws.close();
+});
+
+test("a guarantor who never picks up is reported back to the borrower", async () => {
+  const member = new Phone();
+  await member.open();
+  member.send({ type: "setup", customParameters: { memberId: "grace", route: "sim:page-three" } });
+  await member.reply();
+  member.say("4321");
+  await member.reply();
+  await member.reply();
+  member.say("loan of 10000 for 2 months");
+  await member.reply();
+  await member.reply();
+  member.say("Fatuma");
+  await member.reply();
+  await member.reply();
+  const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-three");
+  telephony.finishSim(ring.call.simCallId, "no-answer");
+  assert.match(await member.replyMatching(/^Update:/), /Fatuma did not pick up/);
+  member.ws.close();
+});
