@@ -205,3 +205,28 @@ test("a guarantor who never picks up is reported back to the borrower", async ()
   assert.match(await member.replyMatching(/^Update:/), /Fatuma did not pick up/);
   member.ws.close();
 });
+
+test("treasurer's Remind button: Chama Line phones a member in arrears and records a promise", async () => {
+  const http = base.replace(/^ws/, "http");
+  const res = await fetch(`${http}/api/reminder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ memberId: "brian", route: "sim:page-four" }),
+  });
+  assert.equal(res.status, 200);
+  const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-four");
+  assert.equal(ring.call.role, "reminder");
+  const phone = new Phone();
+  await phone.open();
+  phone.send({ type: "setup", customParameters: { simCallId: ring.call.simCallId } });
+  assert.match(await phone.reply(), /Am I speaking with Brian/);
+  phone.say("yes, 4 0 4 0");
+  await phone.reply();
+  await phone.reply();
+  assert.match(await phone.reply(), /behind by five thousand shillings.*when can you pay/i);
+  phone.say("I will pay on Friday");
+  await phone.replyMatching(/noted that for the treasurer/);
+  assert.ok(ledger.promises.some((p) => p.memberId === "brian"));
+  assert.ok(ledger.notices.some((n) => /Brian Omondi promised to pay/.test(n.text)));
+  await phone.until((m) => m.type === "end");
+});

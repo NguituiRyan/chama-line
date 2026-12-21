@@ -1,0 +1,155 @@
+# Chama Line
+
+**A voice treasurer for Kenyan savings groups, in English and Kiswahili.**
+Members phone Chama Line to check their balance and arrears, report an M-Pesa contribution, or ask for a loan. When a loan needs a guarantor, Chama Line **phones the guarantor during the call**, asks them to accept, and brings their answer back into the borrower's call.
+
+Built on **Twilio ConversationRelay** (speech in and out, barge-in, keypad) and **Claude** (tool calling over a chama ledger).
+
+> About a third of Kenyan adults save in a chama (FinAccess 2024). Most of the records live in exercise books and WhatsApp groups, and the treasurer answers the same questions every week. Chama Line works on any phone: no app, no smartphone, no data bundle.
+
+- **Live demo:** _link added at deployment_
+- **Call it:** _number added at deployment_
+- **Video (under 3 min):** _link added at submission_
+
+---
+
+## Try it (for judges)
+
+You don't need an account. The demo chama, *Tujenge Pamoja Chama*, has 15 fictional members, and their PINs are shown on the page.
+
+### Option A: call from your browser (recommended, 2 minutes)
+
+1. Open the live demo and allow the microphone.
+2. Under **Pick who you are**, choose **Wanjiru Kamau** (PIN 1234).
+3. Press **Call Chama Line**. When asked, say "one two three four" or type it on the keypad.
+4. Say: *"What's my balance?"* You'll hear her savings and what is due before the next meeting.
+5. Say: *"Can I borrow 30,000 over 3 months?"* Chama Line checks the chama's rules and reads out the monthly repayment.
+6. Say: *"My guarantor is Akinyi."* **The second phone on the page rings.** Answer it. You are now Akinyi.
+7. As Akinyi: *"Yes, it's me"*, then PIN *"two four six eight"*, then *"Yes, I accept."*
+8. Akinyi's call ends, and **Wanjiru's call hears the answer straight away**. The loan appears in **The chama's books, live** as *awaiting treasurer*. Press **Approve as treasurer**.
+
+More to try:
+- **Kiswahili:** pick **Mutua Kilonzo** (PIN 1357), or say *"Tuongee Kiswahili"* at any point. Chama Line switches its voice and its speech recognition.
+- **Report a payment:** *"I've paid 5,000, the code is TK4X7Q2PZ9."* Chama Line spells the code back, applies it to the oldest unpaid month, and asks the treasurer to confirm it.
+- **Interrupt it:** start talking while it speaks. It stops mid-sentence and listens.
+- **Payment reminder:** in the books, press **Remind** next to Mutua. Chama Line phones him (the second phone rings), reads his arrears kindly, and records a promise to pay.
+- **Wrong PIN three times:** the call locks and the treasurer is alerted.
+
+### Option B: call the number
+
+Call the number above from any phone. Chama Line asks for your name and PIN. Any member from the page works. A phone call can't ring a second phone on the page, so for the full guarantor flow use option A, or option C.
+
+### Option C: let Chama Line call your mobile
+
+On the demo page, enter your number under **Or let Chama Line call your mobile**. You play the member you picked on your own phone. The guarantor call still rings on the page.
+
+### No microphone?
+
+Press **No microphone? Type instead** on the first phone. You get the same agent over the same ConversationRelay protocol, with typed lines and suggested phrases you can tap.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Member's phone<br/>or browser (Twilio Voice SDK)"] -- voice --> B["Twilio<br/>ConversationRelay<br/>STT · TTS · barge-in · DTMF"]
+    B -- "WebSocket /relay<br/>prompt · interrupt · dtmf" --> C["Chama Line server<br/>(Node, Express, ws)"]
+    C -- "text tokens, streamed" --> B
+    C <-- "streaming + tool use" --> D["Claude"]
+    C <--> E[("Chama ledger<br/>savings · arrears · loans · guarantees")]
+    C -- "loan request:<br/>calls.create" --> F["Twilio outbound call<br/>to the guarantor"]
+    F -- "second ConversationRelay session" --> C
+    C -. "guarantor's answer injected<br/>into the borrower's live call" .-> B
+    C -- "SSE" --> G["Live demo page<br/>books · transcript · tools"]
+```
+
+- **One WebSocket per call.** Twilio turns speech into text and sends `prompt` messages. The server streams Claude's reply back as `text` tokens, so speech starts within the first sentence.
+- **Real barge-in.** On an `interrupt` message, the server aborts the Claude stream at once. It tells the model which words the caller actually heard, so the next reply picks up correctly.
+- **Two live calls, one conversation.** `request_loan` creates the loan and places an outbound call to the guarantor through the Twilio REST API. That call gets its own ConversationRelay session with a guarantor persona. When the guarantor decides, the result is injected into the borrower's call as an event, and Chama Line tells them without being asked. If nobody picks up, the borrower is told that too.
+- **Money rules live in code, not in the prompt.** Contribution months, arrears, loan limits (3× savings, up to 6 months, 5% a month flat) and guarantor cover all live in `src/chama/ledger.ts`. The model only talks, and every amount it says comes from a tool, in words written for speech ("thirty thousand shillings" / "shilingi elfu thelathini").
+- **Identity before anything.** Every account tool refuses to run until `identify_member` has matched the PIN (spoken or keypad). Three wrong PINs lock the call. Chama Line never moves money: the treasurer approves loans and pays out by M-Pesa.
+- **Bilingual.** `switch_language` sends a ConversationRelay `language` message, which swaps both the TTS voice and the speech recognition language mid-call.
+
+### Tools the agent can call
+
+| Tool | Who | What it does |
+|---|---|---|
+| `identify_member` | all calls | PIN check (spoken digits in English or Swahili, or keypad); locks after 3 tries |
+| `get_statement` | member, reminder | savings, arrears by month, what's due before the next meeting, active loan |
+| `record_payment` | member, reminder | logs an M-Pesa contribution (code validated, duplicates refused) as *pending* for the treasurer |
+| `check_loan_eligibility` | member | applies the chama's loan rules, returns repayment and cover |
+| `request_loan` | member | creates the loan and **phones the guarantor now** |
+| `get_loan_request` / `record_guarantor_decision` | guarantor | reads the request, records accept / decline / undecided, informs the borrower's live call |
+| `record_promise` | reminder | "I'll pay on Friday" goes to the treasurer |
+| `notify_treasurer`, `switch_language`, `end_call` | all | hand-off, language, a polite hang-up |
+
+---
+
+## Run it yourself
+
+Requires Node 20+.
+
+```bash
+npm install
+npm run build
+npm start            # http://localhost:8080
+```
+
+With no keys at all, the server runs in **simulator mode**. The page's phones use your browser's speech over the same protocol, and an offline rule-based brain stands in for Claude, so everything is testable without accounts. The terminal simulator works too:
+
+```bash
+npm run sim -- wanjiru      # type to talk; /dtmf 1234, /interrupt, /answer, /back, /hangup
+```
+
+Tests (ledger rules plus end-to-end calls over the simulator socket, including the guarantor call):
+
+```bash
+npm test
+```
+
+### Going live with Twilio and Claude
+
+Copy `.env.example` to `.env` and fill in:
+
+| Variable | What |
+|---|---|
+| `ANTHROPIC_API_KEY` | turns on Claude (`CLAUDE_MODEL`, default `claude-opus-5-5`; `CLAUDE_EFFORT`, default `low` for snappy voice turns) |
+| `PUBLIC_URL` | the public https URL of this server (Twilio must reach it) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | account credentials (ConversationRelay needs an upgraded account and the AI/ML features addendum accepted in the Console) |
+| `TWILIO_PHONE_NUMBER` | a voice number. Set its **A call comes in** webhook to `POST {PUBLIC_URL}/twiml/inbound` |
+| `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | browser calling: create an API key, and a TwiML App whose Voice URL is `POST {PUBLIC_URL}/twiml/inbound` |
+
+Host it anywhere that runs a long-lived Node process with WebSockets (Render, Railway, Fly.io, a VM). Serverless functions won't hold the call socket. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`.
+
+Demo safety limits (all configurable): outbound "call me" only to `+1`, `+44` and `+254` numbers, 20 an hour overall and 4 per visitor; each call is capped at 7 minutes; at most 12 simulator sessions at once. The seeded members' phone numbers are fictional and never dialled.
+
+---
+
+## Project layout
+
+```
+src/
+  server.ts            entry point
+  app.ts               HTTP API, Twilio webhooks, /relay (Twilio) and /sim (simulator) sockets
+  relay/session.ts     one live call: streaming turns, barge-in, DTMF, tool rounds, event injection
+  relay/protocol.ts    ConversationRelay message types
+  agent/llm.ts         Claude streaming client
+  agent/tools.ts       the tools above, with zod validation and the identity gate
+  agent/prompts.ts     member, guarantor and reminder personas
+  agent/scripted.ts    offline stand-in brain for tests and the no-key demo
+  chama/ledger.ts      chama rules: contributions, arrears, loans, guarantees
+  chama/money.ts       amounts in spoken English and Swahili
+  chama/seed.ts        the fictional demo chama
+  telephony.ts         outbound calls (Twilio or simulated phones)
+  twiml.ts             <Connect><ConversationRelay> TwiML with English and Swahili <Language>s
+web/app.ts             the demo page (Twilio Voice SDK and the browser-speech simulator)
+public/                page shell and styles
+test/                  ledger tests and end-to-end call tests
+```
+
+## Licence
+
+MIT. Demo data is fictional.
+
+Built by [Rytrix](https://rytrix.co.ke) in Nairobi.
