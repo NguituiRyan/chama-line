@@ -2,6 +2,14 @@
 
 const env = (k: string, d = "") => (process.env[k] ?? d).trim();
 
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+type Effort = (typeof EFFORTS)[number];
+const effortFrom = (v: string): Effort => {
+  if ((EFFORTS as readonly string[]).includes(v)) return v as Effort;
+  console.warn(`[config] LLM_EFFORT="${v}" is not one of ${EFFORTS.join(", ")}; using "low".`);
+  return "low";
+};
+
 const hasAnthropicCreds = Boolean(env("ANTHROPIC_API_KEY") || env("ANTHROPIC_AUTH_TOKEN") || env("ANTHROPIC_PROFILE"));
 
 export const config = {
@@ -11,9 +19,12 @@ export const config = {
   llm: {
     // "claude" uses the Anthropic API; "scripted" is the offline rule-based brain.
     mode: (env("LLM_MODE") || (hasAnthropicCreds ? "claude" : "scripted")) as "claude" | "scripted",
-    model: env("CLAUDE_MODEL", "claude-opus-5-5"),
-    effort: env("CLAUDE_EFFORT", "low") as "low" | "medium" | "high",
-    fast: env("CLAUDE_FAST") === "1",
+    // LLM_* rather than CLAUDE_*: Claude Code and other tools export CLAUDE_* variables
+    // (e.g. CLAUDE_EFFORT=xhigh), and node --env-file never overrides an existing variable.
+    // Opus 5.5 at low effort measured fastest to first word on our calls (~0.6–1 s).
+    model: env("LLM_MODEL", "claude-opus-5-5"),
+    effort: effortFrom(env("LLM_EFFORT", "low")),
+    fast: env("LLM_FAST") === "1",
   },
 
   twilio: {

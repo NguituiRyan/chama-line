@@ -187,25 +187,40 @@ const recordPayment: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; mpesa_code: z.Z
   summary: (i) => `${i.amount.toLocaleString()} shillings, code ${i.mpesa_code}`,
 };
 
-const checkLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumber }>> = {
+const checkLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodOptional<z.ZodNumber> }>> = {
   def: {
     name: "check_loan_eligibility",
-    description: "Check whether the verified member can borrow an amount over some months, and get the monthly repayment, interest and the guarantor cover needed. Does not create a loan.",
+    description:
+      "Check whether the verified member can borrow an amount, and get the monthly repayment, interest and the guarantor cover needed. Does not create a loan. As soon as a member asks about a loan, call this with the amount, even before they have said how many months: if they can't borrow, tell them why straight away.",
     input_schema: obj(
       {
         amount: { type: "number", description: "Loan amount in shillings" },
-        months: { type: "integer", description: "Repayment period in months (1-6)" },
+        months: { type: "integer", description: "Repayment period in months (1-6). Leave out if the member hasn't said yet." },
       },
-      ["amount", "months"],
+      ["amount"],
     ),
   },
   roles: ["member"],
   needsIdentity: true,
-  schema: z.object({ amount: z.number(), months: z.number() }),
+  schema: z.object({ amount: z.number(), months: z.number().optional() }),
   run({ amount, months }, env) {
-    return env.ledger.eligibility(verified(env).id, amount, Math.round(months));
+    const ledger = env.ledger;
+    if (months === undefined) {
+      const r = ledger.eligibility(verified(env).id, amount, ledger.rules.maxLoanMonths);
+      if (!r.eligible) return r;
+      return {
+        eligible: true,
+        reasons: [],
+        maxLoan: r.maxLoan,
+        requested: r.requested,
+        monthlyRatePercent: r.monthlyRatePercent,
+        guarantorCoverNeeded: r.guarantorCoverNeeded,
+        next: `Ask over how many months (1 to ${ledger.rules.maxLoanMonths}) they want to repay, then call this tool again with months to get the repayment.`,
+      };
+    }
+    return ledger.eligibility(verified(env).id, amount, Math.round(months));
   },
-  summary: (i, o) => `${i.amount.toLocaleString()} over ${i.months} months: ${o.eligible ? "eligible" : "not eligible"}`,
+  summary: (i, o) => `${i.amount.toLocaleString()}${i.months ? ` over ${i.months} months` : ""}: ${o.eligible ? "eligible" : "not eligible"}`,
 };
 
 const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumber; guarantor_name: z.ZodString }>> = {

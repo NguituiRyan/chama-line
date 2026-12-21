@@ -2,7 +2,7 @@
   "name": "chama-line",
   "version": "0.1.0",
   "private": true,
-  "description": "Chama Line — a bilingual (English/Swahili) AI voice treasurer for Kenyan savings groups, built on Twilio ConversationRelay and Claude.",
+  "description": "Chama Line \u2014 a bilingual (English/Swahili) AI voice treasurer for Kenyan savings groups, built on Twilio ConversationRelay and Claude.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -16,7 +16,8 @@
     "build:web": "esbuild web/app.ts --bundle --format=iife --target=es2020 --minify --outfile=public/app.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "sim": "tsx --env-file-if-exists=.env src/sim/cli.ts"
+    "sim": "tsx --env-file-if-exists=.env src/sim/cli.ts",
+    "smoke": "tsx --env-file-if-exists=.env test/claude-smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

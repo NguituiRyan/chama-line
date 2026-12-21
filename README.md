@@ -108,13 +108,21 @@ Tests (ledger rules plus end-to-end calls over the simulator socket, including t
 npm test
 ```
 
+With an Anthropic key in `.env`, a smoke test plays two whole calls against the real model (a loan with its guarantor call in English, an M-Pesa payment in Kiswahili) and prints how long each reply takes to start. It costs a few US cents per run:
+
+```bash
+npm run smoke
+```
+
+On Claude Opus 5.5 at low effort, replies start speaking in about 0.6 to 1 second; turns where the model thinks first take up to about 2.5 seconds.
+
 ### Going live with Twilio and Claude
 
 Copy `.env.example` to `.env` and fill in:
 
 | Variable | What |
 |---|---|
-| `ANTHROPIC_API_KEY` | turns on Claude (`CLAUDE_MODEL`, default `claude-opus-5-5`; `CLAUDE_EFFORT`, default `low` for snappy voice turns) |
+| `ANTHROPIC_API_KEY` | turns on Claude (`LLM_MODEL`, default `claude-opus-5-5`; `LLM_EFFORT`, default `low` for snappy voice turns) |
 | `PUBLIC_URL` | the public https URL of this server (Twilio must reach it) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | account credentials (ConversationRelay needs an upgraded account and the AI/ML features addendum accepted in the Console) |
 | `TWILIO_PHONE_NUMBER` | a voice number. Set its **A call comes in** webhook to `POST {PUBLIC_URL}/twiml/inbound` |
