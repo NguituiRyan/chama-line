@@ -28,7 +28,8 @@ export const config = {
     /**
      * Also cache the conversation so far, not just the system prompt and tools.
      * Off by default: on our 12-turn smoke test it made first words slower, not
-     * faster (median 903-1158 ms with it, 817-845 ms without), because calls are short.
+     * faster (median 903-1158 ms with it, 817-845 ms without), though it cut token
+     * cost by about 40%. Speed matters more on a call.
      */
     cacheHistory: env("LLM_CACHE_HISTORY") === "1",
   },

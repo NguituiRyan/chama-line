@@ -67,7 +67,7 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 - **History that can't be edited.** With Claude's preserved thinking, the conversation must be append-only. So an interrupted reply is never trimmed: the next caller turn carries a note of what the caller actually heard. A reply that was refused or cut off is never stored; the caller hears an apology instead.
 - **Interruptions in awkward places.** The tests found a real one: if the caller spoke while a goodbye's tools were still running, the call never hung up. Barge-in mid-sentence, during a tool call, twice in a row and right at the end of a turn are now all covered by tests.
 - **A public socket must never take the line down.** One malformed message on the demo's simulator socket could crash the whole server. I reproduced it, then fixed it with a validating parser and per-message error handling.
-- **Not every speed-up is one.** Caching the whole conversation sounded faster. Back to back on the same 12-turn test, it was slower (median 903 ms against 817 ms), because calls are short. I left it off and kept caching only the system prompt and tools.
+- **Not every speed-up is one.** Caching the whole conversation sounded faster. Back to back on the same 12-turn test, it was slower (median 903 ms against 817 ms), though about 40% cheaper in tokens. On a voice line speed wins, so I left it off and kept caching only the system prompt and tools.
 
 ### Accomplishments that I'm proud of
 - A loan request that goes out to a guarantor and comes back, across two calls, while the borrower stays on the line.
