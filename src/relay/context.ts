@@ -34,7 +34,8 @@ export interface SessionApi {
   book: string;
   setLanguage(lang: Lang): void;
   /**
-   * Runs `fn` once this call has closed (or after `maxWaitMs`, whichever is first).
+   * Runs `fn` once this call has closed. If the call is still going after `maxWaitMs`,
+   * `fn` runs as soon as this call's voice is quiet and no reply is being written.
    * The guarantor's answer waits for this, so two Chama Line voices never talk at once.
    */
   afterCall(fn: () => void, maxWaitMs?: number): void;

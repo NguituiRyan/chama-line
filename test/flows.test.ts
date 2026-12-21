@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide } from "../src/agent/scripted.ts";
+import { ScriptedLlm, decide, promiseDate } from "../src/agent/scripted.ts";
 import { SYSTEM_PROMPTS } from "../src/agent/prompts.ts";
 import type { MessageParam } from "../src/agent/llm.ts";
 import { Telephony, type OutboundCall } from "../src/telephony.ts";
@@ -132,4 +132,78 @@ test("offline brain: guarantor news is passed on like a person would, not as a r
   const line = decide(req).text;
   assert.match(line, /^Good news! Akinyi has just accepted/);
   assert.doesNotMatch(line, /Update:|ACCEPTED/);
+});
+
+// ------------------------------------------------------------------ offline brain, spoken words
+
+const offline = () => new ScriptedLlm(1);
+const FILLER = /one moment|let me check|just a second|let me look that up|dakika moja|ngoja niangalie|subiri kidogo|wacha nitazame|wacha niangalie/gi;
+
+/** Says a line and waits until Chama Line has finished answering it. */
+async function turn(c: ReturnType<typeof startCall>, text: string) {
+  const from = c.transport.sent.length;
+  c.say(text);
+  await waitFor(() => c.transport.sent.length > from && !c.session.busy, 2000, `answer to "${text}"`);
+  return c.transport.spoken(from);
+}
+
+test("offline brain: a phone line that can't ring the guarantor says so, and offers the treasurer instead of looping", async () => {
+  const c = startCall({ llm: offline(), telephony: new RecordingTelephony(), from: "+254700000101", params: { memberId: "wanjiru", route: "" } });
+  await turn(c, "PIN 1 2 3 4");
+  assert.match(await turn(c, "I'd like a loan of 20000 over 3 months"), /Who will be your guarantor\?/);
+  const said = await turn(c, "Akinyi");
+  assert.match(said, /On this line I can't phone Akinyi to ask, so I haven't requested the loan yet/);
+  assert.doesNotMatch(said, /couldn't find|Who is your guarantor/);
+  assert.match(await turn(c, "Yes please"), /I've let the treasurer know/);
+  assert.match(c.ledger.notices[0]!.text, /Loan request to pass on: 20,000 shillings over 3 months, guarantor Akinyi/);
+  c.session.close();
+});
+
+test("offline brain: a guarantor call that fails is reported as such, and 'try again' rings again", async () => {
+  const telephony = new RecordingTelephony(true);
+  const c = startCall({ llm: offline(), telephony, params: { memberId: "wanjiru" } });
+  await turn(c, "PIN 1 2 3 4");
+  await turn(c, "I'd like a loan of 20000 over 3 months");
+  const said = await turn(c, "Akinyi");
+  assert.match(said, /I couldn't reach Akinyi by phone just now, so the loan hasn't been requested/);
+  assert.doesNotMatch(said, /couldn't find|Who is your guarantor/);
+  assert.match(await turn(c, "Try again"), /I couldn't reach Akinyi/);
+  assert.equal(telephony.calls.length, 2, "the retry rang the guarantor again");
+  c.session.close();
+});
+
+test("offline brain: an unknown guarantor name is still asked again, in plain words", async () => {
+  const c = startCall({ llm: offline(), params: { memberId: "wanjiru" } });
+  await turn(c, "PIN 1 2 3 4");
+  await turn(c, "I'd like a loan of 20000 over 3 months");
+  assert.match(await turn(c, "Zebedayo"), /I couldn't find a member by that name\. Who is your guarantor\?/);
+  c.session.close();
+});
+
+test("offline brain: a keypad PIN on a reminder call gets one 'let me check', not two", async () => {
+  const c = startCall({ llm: offline(), params: { role: "reminder", memberId: "mutua", lang: "sw" } });
+  const said = await turn(c, "Ndiyo, ni mimi. PIN 1 3 5 7");
+  assert.match(said, /Asante, Mutua\./);
+  assert.equal(said.match(FILLER)?.length ?? 0, 1, `one filler in: ${said}`);
+  c.session.close();
+});
+
+test("offline brain: a promise records the day, not the whole sentence, in the treasurer's notice", async () => {
+  const c = startCall({ llm: offline(), params: { role: "reminder", memberId: "mutua", lang: "sw" } });
+  await turn(c, "Ndiyo, ni mimi. PIN 1 3 5 7");
+  await turn(c, "Nitalipa Ijumaa hii");
+  const notice = c.ledger.notices.find((n) => /promised to pay/.test(n.text));
+  assert.ok(notice, "the treasurer was told");
+  assert.match(notice.text, /^Mutua \S+ promised to pay [\d,]+ shillings by Friday\.$/);
+  c.session.close();
+});
+
+test("offline brain: promise days in Kiswahili and English", () => {
+  assert.equal(promiseDate("Nitalipa Ijumaa hii"), "Friday");
+  assert.equal(promiseDate("nitalipa kesho"), "tomorrow");
+  assert.equal(promiseDate("Kesho kutwa"), "the day after tomorrow");
+  assert.equal(promiseDate("wiki ijayo Jumatatu"), "Monday");
+  assert.equal(promiseDate("I'll pay by the 15th"), "the 15th");
+  assert.equal(promiseDate("I'll pay next week"), "next week");
+  assert.equal(promiseDate("nitalipa tu"), "");
 });

@@ -91,6 +91,8 @@ const agentLine = (callId: string, from: number) =>
   events.slice(from).find((e): e is Extract<Stamped, { type: "transcript" }> => e.type === "transcript" && e.speaker === "agent" && e.callId === callId);
 
 const firstWords: number[] = [];
+/** Turns whose first word couldn't be timed, listed in the summary rather than silently dropped. */
+const untimed: string[] = [];
 const out: string[] = [];
 
 async function dial(p: Phone, setup: Record<string, string>) {
@@ -117,7 +119,9 @@ async function turn(p: Phone, input: string, keypad = false) {
   const done = await waitFor(() => agentLine(p.callId, from));
   await settled(p);
   const first = p.firstTokenAt ? Math.round(p.firstTokenAt - t0) : -1;
+  // A first word at 0 ms (or none) is not a real timing: say so instead of dropping it quietly.
   if (first > 0) firstWords.push(first);
+  else untimed.push(`${p.name} "${(keypad ? "keypad" : input).slice(0, 40)}": ${first < 0 ? "no words came back" : `${first} ms, a frame left over from the previous reply`}`);
   const tools = events.slice(from).flatMap((e) => (e.type === "tool" && e.callId === p.callId ? [`${e.name}(${e.summary})`] : []));
   out.push(`[${p.name}] "${keypad ? "keypad " + "•".repeat(input.length) : input}"  first word ${first}ms, turn ${Math.round(done.at - t0)}ms`);
   out.push(`  agent: ${done.text}`);
@@ -168,7 +172,8 @@ try {
   const sorted = [...firstWords].sort((a, b) => a - b);
   const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? -1;
   const p90 = sorted[Math.max(0, Math.ceil(0.9 * sorted.length) - 1)] ?? -1;
-  out.push(`\n${config.llm.model}, effort ${config.llm.effort}${config.llm.fast ? ", fast" : ""}, history cache ${config.llm.cacheHistory ? "on" : "off"}: first word median ${pct(0.5)}ms, p90 ${p90}ms, slowest ${pct(1)}ms over ${sorted.length} turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  out.push(`\n${config.llm.model}, effort ${config.llm.effort}${config.llm.fast ? ", fast" : ""}, history cache ${config.llm.cacheHistory ? "on" : "off"}: first word median ${pct(0.5)}ms, p90 ${p90}ms, slowest ${pct(1)}ms over ${sorted.length} timed turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  out.push(untimed.length ? `NOT TIMED (left out of the numbers above): ${untimed.length} turn(s)\n  ${untimed.join("\n  ")}` : "Every turn was timed.");
   out.push(`first words (ms): ${firstWords.join(", ")}`);
   out.push(failed ? "SMOKE TEST FAILED" : "SMOKE TEST PASSED");
   console.log(out.join("\n"));

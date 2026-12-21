@@ -1072,7 +1072,12 @@ async function boot() {
     h("span", { class: `pill ${cfg.twilio ? "on" : ""}`, text: cfg.twilio ? "Twilio live" : "Simulator mode" }),
   );
   if (cfg.phoneNumber) {
-    $("dial-in").replaceChildren("or call ", h("a", { href: `tel:${cfg.phoneNumber}`, text: cfg.phoneNumber }), " from any phone");
+    $("dial-in").replaceChildren(
+      "or call ",
+      h("a", { href: `tel:${cfg.phoneNumber}`, text: cfg.phoneNumber }),
+      " from any phone",
+      h("span", { class: "dial-note", text: "Dialling in uses a separate demo chama that isn't shown on this page. To watch a call live here, use Call me below." }),
+    );
   }
   if (cfg.twilio) {
     const form = $<HTMLFormElement>("callme");

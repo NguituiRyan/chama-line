@@ -102,6 +102,8 @@ function language(text: string): "sw" | "en" | "mixed" {
 }
 
 const firstWords: number[] = [];
+/** Turns whose first word couldn't be timed, listed in the summary rather than silently dropped. */
+const untimed: string[] = [];
 const out: string[] = [];
 const checks: Array<[string, boolean]> = [];
 
@@ -134,7 +136,9 @@ async function turn(p: Phone, input: string, opts: { keypad?: boolean; expect?: 
   const done = await waitFor(() => agentLine(p.callId, from));
   await settled(p);
   const first = p.firstTokenAt ? Math.round(p.firstTokenAt - t0) : -1;
+  // A first word at 0 ms (or none) is not a real timing: say so instead of dropping it quietly.
   if (first > 0) firstWords.push(first);
+  else untimed.push(`${p.name} "${(opts.keypad ? "keypad" : input).slice(0, 40)}": ${first < 0 ? "no words came back" : `${first} ms, a frame left over from the previous reply`}`);
   const tools = events.slice(from).flatMap((e) => (e.type === "tool" && e.callId === p.callId ? [`${e.name}(${e.summary})`] : []));
   const lang = language(done.text);
   const sentences = done.text.split(/[.!?]+\s/).filter((s) => s.trim()).length;
@@ -197,7 +201,8 @@ try {
   const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] ?? -1;
   out.push("\nChecks:");
   for (const [name, ok] of checks) out.push(`  ${ok ? "PASS" : "CHECK"}  ${name}`);
-  out.push(`\n${config.llm.model}, effort ${config.llm.effort}, history cache ${config.llm.cacheHistory ? "on" : "off"}: first word median ${pct(0.5)}ms, p90 ${pct(0.9)}ms, max ${pct(1)}ms over ${sorted.length} turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  out.push(`\n${config.llm.model}, effort ${config.llm.effort}, history cache ${config.llm.cacheHistory ? "on" : "off"}: first word median ${pct(0.5)}ms, p90 ${pct(0.9)}ms, max ${pct(1)}ms over ${sorted.length} timed turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  out.push(untimed.length ? `NOT TIMED (left out of the numbers above): ${untimed.length} turn(s)\n  ${untimed.join("\n  ")}` : "Every turn was timed.");
   out.push(`first words (ms): ${firstWords.join(", ")}`);
   const bad = checks.filter(([, ok]) => !ok).length;
   out.push(failed ? "MIXING RUN FAILED" : bad ? `MIXING RUN DONE, ${bad} check(s) to look at` : "MIXING RUN PASSED");

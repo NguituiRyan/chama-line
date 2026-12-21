@@ -68,6 +68,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px); }
 .hero-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .dial { color: var(--muted); font-size: 0.95rem; }
 .dial a { font-weight: 700; color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--gold); }
+.dial-note { display: block; font-size: 0.82rem; margin-top: 4px; max-width: 46ch; }
 .facts { list-style: none; padding: 0; margin: 36px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .facts li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; }
 .facts b { font-family: var(--serif); font-size: 1.35rem; color: var(--green); }

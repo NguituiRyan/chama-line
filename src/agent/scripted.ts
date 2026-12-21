@@ -114,6 +114,46 @@ const filler = (req: LlmRequest, lang: Lang) => {
   return say(lang, en, sw);
 };
 
+/** "Let me check" lines in either language. A turn says at most one. */
+const FILLER_RE = /\b(one moment|dakika moja|sawa, let me check|let me check|ngoja niangalie|just a second|subiri kidogo|let me look that up|wacha nitazame|wacha niangalie|let me record that|wacha nirekodi)\b[.!]?\s*/i;
+const FILLERS_ALL = new RegExp(FILLER_RE.source, "gi");
+
+/** What Chama Line has already said in this turn (since the caller last spoke). */
+function saidThisTurn(messages: MessageParam[]): string {
+  const out: string[] = [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    const bs = blocksOf(m);
+    if (m.role === "user" && bs.some((b) => b.type === "text")) break;
+    if (m.role === "assistant") out.unshift(...bs.filter((b) => b.type === "text").map((b) => String(b.text)));
+  }
+  return out.join(" ");
+}
+
+const DAYS: Array<[RegExp, string]> = [
+  [/\bkesho kutwa\b|\bday after tomorrow\b/i, "the day after tomorrow"],
+  [/\b(jumatatu|monday)\b/i, "Monday"],
+  [/\b(jumanne|tuesday)\b/i, "Tuesday"],
+  [/\b(jumatano|wednesday)\b/i, "Wednesday"],
+  [/\b(alhamisi|thursday)\b/i, "Thursday"],
+  [/\b(ijumaa|friday)\b/i, "Friday"],
+  [/\b(jumamosi|saturday)\b/i, "Saturday"],
+  [/\b(jumapili|sunday)\b/i, "Sunday"],
+  [/\b(kesho|tomorrow)\b/i, "tomorrow"],
+  [/\b(leo|today|tonight|jioni)\b/i, "today"],
+  [/\b(wiki ijayo|next week)\b/i, "next week"],
+  [/\b(mwisho wa mwezi|end of (the )?month)\b/i, "the end of the month"],
+];
+/** The day in a promise ("Nitalipa Ijumaa hii" -> "Friday"), or "" if none was said. */
+export function promiseDate(raw: string): string {
+  const date = raw.match(/\b(\d{1,2})(st|nd|rd|th)\b/i);
+  if (date) return `the ${date[1]}${date[2]!.toLowerCase()}`;
+  return DAYS.find(([re]) => re.test(raw))?.[1] ?? "";
+}
+
+/** Offered to pass a loan request to the treasurer, in either language. */
+const TREASURER_OFFER = /Shall I tell the treasurer\?|Nimjulishe mweka hazina\?/;
+
 /** News from the other call, said the way a person would pass it on. */
 function eventLine(ev: string, lang: Lang): string {
   const news = ev.replace(/\s*Offer to try another guarantor or a smaller amount\.?/, "").trim();
@@ -133,8 +173,9 @@ function respondToTool(name: string, r: Record<string, unknown>, lang: Lang, rol
     case "identify_member": {
       if (r.verified) {
         const first = (r.member as { firstName: string }).firstName;
-        if (role === "guarantor") return { text: say(lang, `Thank you, ${first}. One moment.`, `Asante, ${first}. Dakika moja.`), tool: { name: "get_loan_request", input: {} } };
-        if (role === "reminder") return { text: say(lang, `Thank you, ${first}. Let me check.`, `Asante, ${first}. Wacha niangalie.`), tool: { name: "get_statement", input: {} } };
+        // The PIN turn already began with a "let me check" line, so just thank them.
+        if (role === "guarantor") return { text: say(lang, `Thank you, ${first}.`, `Asante, ${first}.`), tool: { name: "get_loan_request", input: {} } };
+        if (role === "reminder") return { text: say(lang, `Thank you, ${first}.`, `Asante, ${first}.`), tool: { name: "get_statement", input: {} } };
         return { text: say(lang, `Thank you, ${first}. How can I help you today?`, `Asante, ${first}. Nikusaidie aje leo?`) };
       }
       if (r.reason === "locked") return { text: say(lang, "I'm sorry, that's too many wrong PINs. The treasurer has been told. Goodbye.", "Samahani, PIN imekosewa mara nyingi. Mweka hazina amejulishwa. Kwaheri."), tool: { name: "end_call", input: { reason: "pin locked" } } };
@@ -172,7 +213,31 @@ function respondToTool(name: string, r: Record<string, unknown>, lang: Lang, rol
       return { text: say(lang, `I'm sorry, that's not possible: ${(r.reasons as string[]).join(", ")}. The most you can borrow is ${m(r.maxLoan, lang)}.`, `Samahani, haiwezekani: ${(r.reasons as string[]).join(", ")}. Kiwango cha juu ni ${m(r.maxLoan, lang)}.`) };
     }
     case "request_loan": {
-      if (!r.created) return { text: say(lang, "I couldn't find that member. Who is your guarantor?", "Sikumpata mwanachama huyo. Mdhamini wako ni nani?") };
+      if (!r.created) {
+        const who = (r.guarantor as { firstName?: string } | undefined)?.firstName ?? say(lang, "them", "yeye");
+        switch (r.reason) {
+          case "guarantor_unreachable_on_this_line":
+            return {
+              text: say(
+                lang,
+                `On this line I can't phone ${who} to ask, so I haven't requested the loan yet. I can pass your request to the treasurer, or you can use the Chama Line web page, where a second phone rings for the guarantor. Shall I tell the treasurer?`,
+                `Kwenye simu hii siwezi kumpigia ${who} kumuuliza, kwa hivyo sijaomba mkopo bado. Naweza kupeleka ombi lako kwa mweka hazina, au utumie ukurasa wa Chama Line, ambapo simu ya pili inalia kwa mdhamini. Nimjulishe mweka hazina?`,
+              ),
+            };
+          case "could_not_call_guarantor":
+            return {
+              text: say(
+                lang,
+                `I couldn't reach ${who} by phone just now, so the loan hasn't been requested. You can try again in a few minutes, or I can pass it to the treasurer. Shall I tell the treasurer?`,
+                `Sikuweza kumpata ${who} kwa simu sasa hivi, kwa hivyo mkopo haujaombwa. Unaweza kujaribu tena baada ya dakika chache, au nimpelekee mweka hazina. Nimjulishe mweka hazina?`,
+              ),
+            };
+          case "ambiguous_guarantor":
+            return { text: say(lang, `There is more than one: ${(r.candidates as string[]).join(" and ")}. Which one?`, `Wako zaidi ya mmoja: ${(r.candidates as string[]).join(" na ")}. Ni yupi?`) };
+          default:
+            return { text: say(lang, "I couldn't find a member by that name. Who is your guarantor?", "Sikumpata mwanachama wa jina hilo. Mdhamini wako ni nani?") };
+        }
+      }
       const g = (r.guarantor as { firstName: string }).firstName;
       if (r.calling) return { text: say(lang, `I'm calling ${g} right now to ask. Please stay on the line.`, `Ninampigia ${g} sasa hivi. Tafadhali subiri kwenye simu.`) };
       return { text: say(lang, `Your request is saved, but I can't reach ${g} by phone right now. The treasurer will follow up.`, `Ombi lako limehifadhiwa, lakini siwezi kumpata ${g} kwa simu sasa. Mweka hazina atafuatilia.`) };
@@ -204,8 +269,9 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
   const event = raw.match(/<system_event>([\s\S]*?)<\/system_event>/);
   if (event) return { text: eventLine(event[1]!, lang) };
 
-  if (/\b(kiswahili|swahili)\b/.test(t) && lang === "en") return { text: "Sawa.", tool: { name: "switch_language", input: { language: "sw" } } };
-  if (/\benglish\b/.test(t) && lang === "sw") return { text: "Okay.", tool: { name: "switch_language", input: { language: "en" } } };
+  // The switch is instant offline, and its result line greets them in the new language.
+  if (/\b(kiswahili|swahili)\b/.test(t) && lang === "en") return { text: "", tool: { name: "switch_language", input: { language: "sw" } } };
+  if (/\benglish\b/.test(t) && lang === "sw") return { text: "", tool: { name: "switch_language", input: { language: "en" } } };
   if (/\b(bye|goodbye|kwaheri|that'?s all|nothing else|hakuna)\b/.test(t)) {
     return { text: say(lang, "Thank you for calling Chama Line. Goodbye!", "Asante kwa kupiga Chama Line. Kwaheri!"), tool: { name: "end_call", input: { reason: "caller finished" } } };
   }
@@ -231,7 +297,7 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
   const promise = /\b(will pay|i'?ll pay|nitalipa|nitatuma|friday|ijumaa|next week|wiki ijayo|tomorrow|kesho)\b/.test(t);
   if (role === "reminder" && promise) {
     const owed = toolResults(req.messages, "get_statement").pop() as { arrears?: { kes: number } } | undefined;
-    return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: raw.slice(0, 40) } } };
+    return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: promiseDate(raw) } } };
   }
   if (!promise && /\b(paid|sent|already paid|nimetuma|nimelipa|nililipa|nimeshalipa|nimeshatuma)\b/.test(t)) {
     return { text: say(lang, "Please read me the M-Pesa code from your SMS.", "Tafadhali nisomee namba ya muamala ya M-Pesa kwenye SMS.") };
@@ -240,13 +306,23 @@ function respondToText(raw: string, req: LlmRequest, lang: Lang, role: string): 
   if (role === "reminder") {
     if (/\bby\b/.test(t)) {
       const owed = toolResults(req.messages, "get_statement").pop() as { arrears?: { kes: number } } | undefined;
-      return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: raw.slice(0, 40) } } };
+      return { text: say(lang, "Okay.", "Sawa."), tool: { name: "record_promise", input: { amount: owed?.arrears?.kes ?? 5000, by_date: promiseDate(raw) } } };
     }
     return { text: say(lang, "When do you think you can pay?", "Unadhani utalipa lini?") };
   }
 
   const prevAsk = lastAssistantText(req.messages);
-  if (/guarantor|mdhamini/i.test(prevAsk) && /[a-z]{3,}/.test(t) && !/\b(no|hapana)\b/.test(t)) {
+  const offeredTreasurer = TREASURER_OFFER.test(prevAsk);
+  if (offeredTreasurer) {
+    const loan = lastToolUse(req.messages.filter((x) => x.role === "assistant" && blocksOf(x).some((b) => b.type === "tool_use" && b.name === "request_loan")))?.input as { amount?: number; months?: number; guarantor_name?: string } | undefined;
+    if (/\b(try again|jaribu tena)\b/.test(t) && loan) return { text: say(lang, "Okay, trying again.", "Sawa, najaribu tena."), tool: { name: "request_loan", input: loan } };
+    if (/\b(yes|yeah|sure|please|okay|ok|ndio|ndiyo|sawa|tafadhali)\b/.test(t) && !/\b(no|hapana)\b/.test(t)) {
+      const message = `Loan request to pass on: ${(loan?.amount ?? 0).toLocaleString()} shillings over ${loan?.months ?? "?"} months, guarantor ${loan?.guarantor_name ?? "not named"}. The guarantor could not be phoned during the call.`;
+      return { text: "", tool: { name: "notify_treasurer", input: { message } } };
+    }
+    if (/\b(no|hapana|don'?t|usi)\b/.test(t)) return { text: say(lang, "Okay. Is there anything else I can help with?", "Sawa. Kuna jingine nikusaidie?") };
+  }
+  if (!offeredTreasurer && /guarantor|mdhamini/i.test(prevAsk) && /[a-z]{3,}/.test(t) && !/\b(no|hapana)\b/.test(t)) {
     const check = lastToolUse(req.messages.filter((x) => x.role === "assistant" && blocksOf(x).some((b) => b.type === "tool_use" && b.name === "check_loan_eligibility")));
     const input = check?.input as { amount?: number; months?: number } | undefined;
     const name = raw.replace(/^(my guarantor is|guarantor is|it'?s|ni|mdhamini wangu ni)\s+/i, "").replace(/[.?!]/g, "").trim();
@@ -282,7 +358,12 @@ export function decide(req: LlmRequest): Plan {
     } catch {
       /* ignore */
     }
-    if (tu) return respondToTool(tu.name, parsed, lang, role);
+    if (tu) {
+      const plan = respondToTool(tu.name, parsed, lang, role);
+      // At most one "let me check" line per turn.
+      if (FILLER_RE.test(saidThisTurn(req.messages))) plan.text = plan.text.replace(FILLERS_ALL, "").trim();
+      return plan;
+    }
   }
   return { text: say(lang, "Sorry, could you say that again?", "Samahani, unaweza kurudia?") };
 }

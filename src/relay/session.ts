@@ -48,6 +48,8 @@ export const MAX_PROMPT_CHARS = 1000;
 const VOICE_START_MS = 300;
 /** Hold the silence timer for at most this long while a guarantor's phone call is under way. */
 const GUARANTOR_WAIT_MAX_MS = 4 * 60_000;
+/** While the page has this call on hold, how often to check whether the hold is over. */
+const HOLD_CHECK_MS = 1_000;
 
 /** Fixed lines the server says itself, without the model. */
 export const LINES: Record<string, Record<Lang, string>> = {
@@ -97,6 +99,8 @@ export class RelaySession implements SessionApi {
   private idleTimer: NodeJS.Timeout | null = null;
   /** 0: next silence gets "Are you still there?"; 1: next silence ends the call. */
   private idleStage: 0 | 1 = 0;
+  /** The last silence check found the call on hold. */
+  private wasHeld = false;
   private endTimer: NodeJS.Timeout | null = null;
   private readonly idle: IdleOptions;
   private afterCallFns: Array<() => void> = [];
@@ -213,7 +217,7 @@ export class RelaySession implements SessionApi {
       route: parseRoute(p.route),
       greeting: p.greeting ?? "",
     };
-    registry.add({ ctx: this.ctx, injectEvent: (t) => this.injectEvent(t) });
+    registry.add({ ctx: this.ctx, injectEvent: (t) => this.injectEvent(t), owner: this.owner() });
     const who = expected ?? callerId;
     this.emit({
       type: "call",
@@ -282,17 +286,30 @@ export class RelaySession implements SessionApi {
     }
   }
 
+  /**
+   * Runs fn when this call ends. If it is still going after maxWaitMs (a
+   * chatty guarantor), fn runs then, but only once this call's voice has
+   * stopped and no reply is being written, so the news never plays over it.
+   * At the latest it runs when the call closes (calls are capped at MAX_CALL_SECONDS).
+   */
   afterCall(fn: () => void, maxWaitMs = 90_000) {
     let done = false;
+    let timer: NodeJS.Timeout | undefined;
     const once = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       fn();
     };
-    const timer = setTimeout(once, maxWaitMs);
-    timer.unref?.();
+    const atDeadline = () => {
+      const speakingFor = this.speechEndsAt - performance.now();
+      if (this.ended || (!this.running && speakingFor <= 0)) return once();
+      timer = setTimeout(atDeadline, Math.max(250, speakingFor));
+      timer.unref?.();
+    };
     if (this.ended) return once();
+    timer = setTimeout(atDeadline, maxWaitMs);
+    timer.unref?.();
     this.afterCallFns.push(once);
   }
 
@@ -301,8 +318,14 @@ export class RelaySession implements SessionApi {
     bus.emit({ ...e, owner: this.owner() } as LiveEvent);
   }
 
-  /** The demo page this call belongs to, so each visitor sees their own calls. */
+  /**
+   * The demo page this call belongs to, so each visitor sees their own calls.
+   * The books say it best: a browser call, a "Call me" call to the visitor's
+   * mobile and the calls Chama Line places for them all use the page's books.
+   * Someone who dials the number gets books of their own and no page.
+   */
   private owner(): string | undefined {
+    if (this.book.startsWith("page:")) return this.book.slice("page:".length);
     const r = this.ctx.route;
     return r.kind === "sim" ? r.pageId : r.kind === "client" ? r.identity.replace(/^web-/, "") : undefined;
   }
@@ -331,6 +354,7 @@ export class RelaySession implements SessionApi {
   private armIdle(stage: 0 | 1) {
     this.clearIdle();
     this.idleStage = stage;
+    this.wasHeld = false;
     if (!this.idle.nudgeMs || this.ended || !this.ctx || this.ctx.endRequested) return;
     const quietIn = Math.max(0, this.speechEndsAt - performance.now());
     this.idleTimer = setTimeout(() => this.onIdle(), quietIn + (stage === 0 ? this.idle.nudgeMs : this.idle.hangupMs));
@@ -354,6 +378,14 @@ export class RelaySession implements SessionApi {
     if (this.running || this.dtmf) return;
     const since = this.ctx.awaitingGuarantorSince;
     if (since && Date.now() - since < GUARANTOR_WAIT_MAX_MS) return this.armIdle(this.idleStage); // the member was asked to hold
+    // The page has put this call on hold to answer phone 2: check again shortly, and
+    // once the hold is over, count the silence afresh from then.
+    if (registry.heldByNewerCall(this.ctx.callId)) {
+      this.wasHeld = true;
+      this.idleTimer = setTimeout(() => this.onIdle(), HOLD_CHECK_MS);
+      return;
+    }
+    if (this.wasHeld) return this.armIdle(0);
     const lang = this.ctx.lang;
     if (this.idleStage === 0) {
       const line = LINES.stillThere![lang];

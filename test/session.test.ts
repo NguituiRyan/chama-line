@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { FallbackLlm } from "../src/agent/fallback.ts";
 import { SYSTEM_PROMPTS } from "../src/agent/prompts.ts";
 import { toolsFor } from "../src/agent/tools.ts";
+import { bus } from "../src/events.ts";
 import { parseInbound } from "../src/relay/protocol.ts";
 import { LINES, MAX_PROMPT_CHARS } from "../src/relay/session.ts";
 import { Telephony, type OutboundCall } from "../src/telephony.ts";
@@ -190,6 +191,68 @@ test("speaker events, when enabled, say exactly when the voice stopped", async (
   c.session.handle({ type: "info", name: "agentSpeaking", value: "off" });
   await waitFor(() => c.transport.spoken().includes(LINES.stillThere!.en), 1000, "nudge soon after the voice stopped");
   c.session.close();
+});
+
+test("a call the page has put on hold (phone 2 answered) is not asked if it is still there", async () => {
+  const llm = new ScriptLlm([]);
+  const a = startCall({ llm, params: { greeting: "Hello." }, idle: { nudgeMs: 150, hangupMs: 150, msPerChar: 0 } });
+  // The page answers phone 2: a reminder call on the same page, newer than phone 1's call.
+  const b = startCall({ llm: new ScriptLlm([]), books: a.books, params: { book: `page:${a.pageId}`, route: `sim:${a.pageId}`, role: "reminder", memberId: "mutua" } });
+  await sleep(1200);
+  assert.ok(!a.transport.spoken().includes(LINES.stillThere!.en), "no nudge over the call on phone 2");
+  assert.equal(a.transport.ended(), undefined, "and no hang-up");
+  const holdOver = performance.now();
+  b.session.close();
+  await waitFor(() => a.transport.spoken().includes(LINES.stillThere!.en), 3000, "nudge once the hold is over");
+  assert.ok(performance.now() - holdOver >= 140, "silence is counted afresh from the end of the hold");
+  a.session.close();
+  assert.equal(a.session.timersPending, 0);
+});
+
+test("a call on another visitor's page does not put this call on hold", async () => {
+  const a = startCall({ llm: new ScriptLlm([]), idle: { nudgeMs: 120, hangupMs: 5000, msPerChar: 0 } });
+  const other = startCall({ llm: new ScriptLlm([]), params: { role: "reminder", memberId: "mutua" } }); // its own page
+  await waitFor(() => a.transport.spoken().includes(LINES.stillThere!.en), 2000, "nudge as usual");
+  a.session.close();
+  other.session.close();
+});
+
+test("a 'Call me' call to a visitor's mobile belongs to their page: its events carry the page", async () => {
+  const seen: Array<{ type: string; owner?: string }> = [];
+  const off = bus.on((e) => void seen.push(e as { type: string; owner?: string }));
+  // From a real mobile number, with the page's books (what /api/call-me sets) and no route given.
+  const c = startCall({ llm: new ScriptLlm([]), from: "+15551230000", params: { memberId: "wanjiru", route: "", greeting: "Hello Wanjiru." } });
+  off();
+  const mine = seen.filter((e) => e.type === "call" || e.type === "transcript");
+  assert.ok(mine.length >= 2);
+  for (const e of mine) assert.equal(e.owner, c.pageId);
+  c.session.close();
+});
+
+test("news held for a chatty guarantor is delivered only once their call stops speaking", async () => {
+  const llm = new ScriptLlm([{ text: "z".repeat(40) }]);
+  // 40 characters at 20 ms each: about 1.1 s of speech, including the voice's start-up time.
+  const c = startCall({ llm, idle: { nudgeMs: 0, hangupMs: 0, msPerChar: 20 } });
+  c.say("Tell me more");
+  await waitFor(() => c.transport.spoken().includes("zzz"), 1000, "reply");
+  let delivered = 0;
+  c.session.afterCall(() => (delivered = performance.now()), 50); // the deadline passes while it is still talking
+  const start = performance.now();
+  await sleep(300);
+  assert.equal(delivered, 0, "not over the guarantor's voice");
+  await waitFor(() => delivered > 0, 3000, "delivered once quiet");
+  assert.ok(delivered - start >= 700, `waited for the voice to finish (${Math.round(delivered - start)} ms)`);
+  c.session.close();
+  assert.equal(c.session.timersPending, 0);
+});
+
+test("held news is delivered straight away when the guarantor's call ends", async () => {
+  const c = startCall({ llm: new ScriptLlm([]) });
+  let delivered = false;
+  c.session.afterCall(() => (delivered = true));
+  assert.equal(delivered, false);
+  c.session.close();
+  assert.equal(delivered, true);
 });
 
 // ------------------------------------------------------------------ protocol edges

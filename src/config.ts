@@ -70,8 +70,8 @@ export const config = {
    * goodbye and hangs up after a further IDLE_HANGUP_MS. IDLE_NUDGE_MS=0 turns it off.
    */
   idle: {
-    nudgeMs: Number(env("IDLE_NUDGE_MS", "12000")),
-    hangupMs: Number(env("IDLE_HANGUP_MS", "15000")),
+    nudgeMs: Number(env("IDLE_NUDGE_MS", "20000")),
+    hangupMs: Number(env("IDLE_HANGUP_MS", "20000")),
     msPerChar: Number(env("IDLE_MS_PER_CHAR", "70")),
     /** The page's typed simulator: people read and type slowly, so it is off there by default. */
     sim: env("IDLE_SIM") === "1",

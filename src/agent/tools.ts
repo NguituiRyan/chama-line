@@ -259,6 +259,7 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
       return {
         created: false,
         reason: "guarantor_unreachable_on_this_line",
+        guarantor: { firstName: g.firstName, fullName: g.name },
         say: `Explain honestly that on this line you cannot phone ${g.firstName} to ask, so the loan has not been requested yet. Offer to pass the request to the treasurer with notify_treasurer, and mention that on the Chama Line web page a second phone rings as the guarantor.`,
       };
     }
@@ -291,6 +292,7 @@ const requestLoan: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; months: z.ZodNumb
       return {
         created: false,
         reason: "could_not_call_guarantor",
+        guarantor: { firstName: g.firstName, fullName: g.name },
         say: `Explain you could not reach ${g.firstName} by phone just now, so the loan has not been requested. They can try again in a few minutes, or you can pass it to the treasurer with notify_treasurer.`,
       };
     }
@@ -416,7 +418,8 @@ const recordPromise: ToolSpec<z.ZodObject<{ amount: z.ZodNumber; by_date: z.ZodS
   run({ amount, by_date }, env) {
     const m = verified(env);
     env.ledger.recordPromise(m.id, amount, by_date);
-    env.ledger.noticeToTreasurer(`${m.name} promised to pay ${Math.round(amount).toLocaleString()} shillings by ${by_date}.`);
+    const by = by_date.trim();
+    env.ledger.noticeToTreasurer(`${m.name} promised to pay ${Math.round(amount).toLocaleString()} shillings ${by ? `by ${by}` : "(no date given)"}.`);
     return { recorded: true, amount: money(amount), byDate: by_date };
   },
   summary: (i) => `${i.amount.toLocaleString()} by ${i.by_date}`,

@@ -19,7 +19,7 @@ import { memberGreeting, reminderGreeting, speechHints } from "./agent/tools.ts"
 import { parseInbound, type OutboundMessage, type SetupMessage } from "./relay/protocol.ts";
 import { registry } from "./relay/registry.ts";
 import { RelaySession, type IdleOptions, type Transport } from "./relay/session.ts";
-import { parseRoute, routeToString, type CallOutcome, type Telephony } from "./telephony.ts";
+import { parseRoute, routeToString, type CallOutcome, type Route, type Telephony } from "./telephony.ts";
 import { relayTwiml, sayTwiml } from "./twiml.ts";
 
 export interface AppDeps {
@@ -152,36 +152,32 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
     return null;
   };
 
-  /** "Call my phone": Chama Line rings the judge, who plays the chosen member. */
+  /**
+   * "Call my phone": Chama Line rings the visitor, who plays the chosen member.
+   * The call belongs to the visitor's page: it uses the page's books, shows in
+   * full in the page's live feed, and rings the page's phone 2 for a guarantor.
+   */
   app.post("/api/call-me", async (req, res) => {
     const number = String(req.body?.number ?? "").replace(/[\s()-]/g, "");
     const memberId = String(req.body?.memberId ?? "");
+    const pageId = String(req.body?.pageId ?? "");
+    if (!PAGE_ID.test(pageId)) return void res.status(400).json({ error: "Reload the page and try again" });
     const member = ledger.members.find((m) => m.id === memberId);
     if (!member) return void res.status(400).json({ error: "Pick a member first" });
     const problem = phoneAllowed(req, number);
     if (problem) return void res.status(400).json({ error: problem });
-    const guarantorRoute = parseRoute(String(req.body?.guarantorRoute ?? ""));
+    const greeting = memberGreeting(member, ledger.rules.name);
     try {
-      const call = await twilio(config.twilio.accountSid, config.twilio.authToken).calls.create({
-        to: number,
-        from: config.twilio.phoneNumber,
-        twiml: relayTwiml({
-          params: {
-            role: "member",
-            memberId,
-            route: routeToString(guarantorRoute.kind === "phone" ? { kind: "none" } : guarantorRoute),
-            book: bookOf(req),
-            lang: member.lang,
-            greeting: memberGreeting(member, ledger.rules.name),
-          },
-          greeting: memberGreeting(member, ledger.rules.name),
-          lang: member.lang,
-          hints: speechHints(ledger),
-        }),
-        timeout: 30,
-        timeLimit: config.demo.maxCallSeconds,
+      const placed = await telephony.placeCall({
+        role: "member",
+        route: { kind: "phone", number },
+        params: { memberId, route: routeToString(ownPageRoute(parseRoute(String(req.body?.guarantorRoute ?? "")), pageId)), book: pageBook(pageId) },
+        label: `Chama Line calling ${member.name} (your mobile)`,
+        greeting,
+        lang: member.lang,
+        hints: speechHints(ledger),
       });
-      res.json({ ok: true, sid: call.sid });
+      res.json({ ok: true, sid: placed.id });
     } catch (err) {
       console.error("[call-me]", err);
       res.status(502).json({ error: "Twilio could not place the call" });
@@ -238,9 +234,8 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
     // A browser call uses its page's books; a phone caller gets books tied to their number.
     const book = fromBrowser ? pageBook(String(b.From).replace(/^client:web-/, "")) : phoneBook(b.From);
     const pick = fromBrowser ? ledger.members.find((m) => m.id === b.memberId) : books.get(book).memberByPhone(b.From);
-    const route = fromBrowser ? parseRoute(b.route) : { kind: "none" as const };
-    // Browser calls may only ring their own page or browser phone.
-    const safeRoute = route.kind === "phone" ? { kind: "none" as const } : route;
+    // Browser calls may only ring their own page's phone 2.
+    const safeRoute = fromBrowser ? ownPageRoute(parseRoute(b.route), String(b.From).replace(/^client:web-/, "")) : { kind: "none" as const };
     const greeting = memberGreeting(pick, ledger.rules.name);
     res.type("text/xml").send(
       relayTwiml({
@@ -458,4 +453,13 @@ function onOutcome(ledger: Ledger, params: Record<string, string>, outcome: Call
     const m = ledger.members.find((x) => x.id === params.memberId);
     if (m) ledger.noticeToTreasurer(`Reminder call to ${m.name} was not answered (${outcome}).`);
   }
+}
+
+const PAGE_ID = /^[\w-]{6,64}$/;
+
+/** A route a page asked for, kept only if it rings that same page (its simulated or browser phone 2). */
+export function ownPageRoute(route: Route, pageId: string): Route {
+  if (route.kind === "sim" && route.pageId === pageId) return route;
+  if (route.kind === "client" && route.identity === `web-${pageId}`) return route;
+  return { kind: "none" };
 }
