@@ -1,7 +1,7 @@
 # Devpost submission draft: Chama Line
 
 Status: **draft, not submitted.** Ryan submits by **Sat 23 Jan 2027, 20:00 EAT** (hard deadline Tue 26 Jan, 04:00 EAT).
-Items marked ⟨…⟩ are filled in at deployment or after Ryan decides. Every claim below must be visible in the demo or the repo. Don't add anything a judge can't check.
+Items marked ⟨…⟩ are filled in at deployment or after Ryan decides. The text is written in the first person singular, because this is an individual entry. Every claim below must be visible in the demo or the repo. Don't add anything a judge can't check.
 
 ---
 
@@ -12,7 +12,7 @@ Items marked ⟨…⟩ are filled in at deployment or after Ryan decides. Every 
 **Elevator pitch (≤200 chars):**
 A bilingual voice treasurer for Kenyan savings groups: check balances, log M-Pesa contributions and request loans by phone, while it calls your guarantor mid-call for a yes.
 
-**Entrant:** ⟨Ryan alone / Ryan + Gitahi Githinji / Rytrix Technologies Ltd: Ryan decides⟩
+**Entrant:** Ryan Nguitui, entering **as an individual** (decided Mon 21 Dec 2026). Not as Rytrix Technologies Ltd, and not as a team. Ryan registers and submits from his own Devpost account, with no teammates added. "Built by Rytrix" stays as a footer credit only; the rules allow it.
 
 **Try it out:**
 - Live demo: ⟨https://chamaline.rytrix.co.ke or the host URL⟩
@@ -27,7 +27,7 @@ A bilingual voice treasurer for Kenyan savings groups: check balances, log M-Pes
 ## About the project
 
 ### Inspiration
-About a third of Kenyan adults save through a chama, a group that pools a fixed amount every month and lends to its own members (FinAccess 2024). The books are usually an exercise book and a WhatsApp group, and the treasurer spends evenings answering the same calls: *how much do I owe? did my M-Pesa reach you? can I borrow?* Many members don't have smartphones or data, but everyone can make a phone call. ⟨Optional, Ryan to confirm: "We built it for a real chama in our own family."⟩
+About a third of Kenyan adults save through a chama, a group that pools a fixed amount every month and lends to its own members (FinAccess 2024). The books are usually an exercise book and a WhatsApp group, and the treasurer spends evenings answering the same calls: *how much do I owe? did my M-Pesa reach you? can I borrow?* Many members don't have smartphones or data, but everyone can make a phone call. ⟨Optional, Ryan to confirm: "I built it with a real chama in my own family in mind."⟩
 
 ### What it does
 Members call Chama Line in English or Kiswahili and can switch at any time. After a PIN check (spoken or on the keypad), it can:
@@ -38,7 +38,7 @@ Members call Chama Line in English or Kiswahili and can switch at any time. Afte
 
 The treasurer sees everything land in a live ledger and approves loans there; Chama Line never moves money. The treasurer can also send a reminder call to a member in arrears, which ends with a recorded promise to pay.
 
-### How we built it
+### How I built it
 - **Twilio ConversationRelay** handles the phone side: Deepgram speech-to-text, ElevenLabs text-to-speech, barge-in, DTMF, and mid-call language switching with an English and a Swahili `<Language>` block.
 - A **Node/TypeScript server** holds one WebSocket session per call. It streams **Claude**'s reply token by token, so speech starts on the first sentence. On an `interrupt` it aborts the model stream at once and tells the model exactly which words the caller heard.
 - **Claude** calls typed tools over the chama ledger. All the money rules live in code, and every amount it speaks comes from a tool, already written out in English and Swahili words.
@@ -46,18 +46,18 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 - The demo page uses the **Twilio Voice JS SDK**, so judges can call from a browser and the guarantor's phone rings on the same page.
 - There's also a simulator that speaks the same ConversationRelay protocol, plus an end-to-end test suite that runs whole calls, guarantor included, without a phone line.
 
-### Challenges we ran into
+### Challenges I ran into
 - **Two live calls that need to talk to each other.** The borrower waits on the line while a second call happens, and that call's outcome (accept, decline, no answer, hung up) has to reach the first call as a natural spoken update.
-- **Interruptions.** We had to stop speech and the model at the same moment and keep the conversation history consistent, so the next reply doesn't repeat what the caller already heard.
+- **Interruptions.** I had to stop speech and the model at the same moment and keep the conversation history consistent, so the next reply doesn't repeat what the caller already heard.
 - **Speaking numbers.** "KSh 30,000" has to be said as "thirty thousand shillings" or "shilingi elfu thelathini", consistently, in both languages.
 - ⟨Add real challenges from live Twilio testing, e.g. Swahili recognition quality, latency.⟩
 
-### Accomplishments that we're proud of
+### Accomplishments that I'm proud of
 - A loan request that goes out to a guarantor and back, across two live phone calls, in under a minute.
 - Switching between English and Kiswahili mid-call, voice and recognition both.
 - Security that fits a phone: nothing about an account is said before the PIN matches, and three wrong PINs lock the call and alert the treasurer.
 
-### What we learned
+### What I learned
 ⟨Fill in after live testing.⟩
 
 ### What's next
@@ -76,4 +76,4 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 | 0:30–1:40 | Full demo: PIN on the keypad, balance, loan, the guarantor answers on the second phone, the answer reaches the borrower, the treasurer approves in the live books. |
 | 1:40–2:10 | Kiswahili: a member switches mid-call. A barge-in moment. |
 | 2:10–2:40 | Architecture diagram: ConversationRelay ⇄ WebSocket ⇄ Claude tools; the outbound guarantor call. |
-| 2:40–2:55 | How to try it (link, number), Built by Rytrix. |
+| 2:40–2:55 | How to try it (link, number); "Ryan Nguitui, Nairobi", with the Built by Rytrix credit. |

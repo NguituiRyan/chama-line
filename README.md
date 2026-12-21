@@ -152,4 +152,4 @@ test/                  ledger tests and end-to-end call tests
 
 MIT. Demo data is fictional.
 
-Built by [Rytrix](https://rytrix.co.ke) in Nairobi.
+Built by Ryan Nguitui ([@NguituiRyan](https://github.com/NguituiRyan)) in Nairobi, as an individual entry to the Twilio Voice AI Hackathon. Built by [Rytrix](https://rytrix.co.ke).
