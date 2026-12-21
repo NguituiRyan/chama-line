@@ -66,7 +66,7 @@ Every slot is cut from the takes in `SHOTLIST.md`. Trim dead air with clean cuts
 - [ ] Every browser call is labelled as the demo page and the Twilio Voice SDK, not as "a phone call". Only F10, if used, is called a real phone.
 - [ ] The freeze frame at 0:48 says **PAUSED**.
 - [ ] The only speed figure is the local test card. No per-call "first word" chips are presented as call latency.
-- [x] `docs/architecture.png` now reads "first word ≈ 0.8 s / median in local tests" (re-exported 22 Dec).
+- [x] `docs/architecture.png` now reads "first word < 1 s" (re-exported 22 Dec, round 2).
 - [ ] No claim about SMS or anything the build doesn't do.
 - [ ] All Kiswahili has English subtitles, translated from the feed's exact words.
 - [ ] The end card has **Built by Rytrix**.
