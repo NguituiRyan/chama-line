@@ -21,10 +21,16 @@ export const config = {
     mode: (env("LLM_MODE") || (hasAnthropicCreds ? "claude" : "scripted")) as "claude" | "scripted",
     // LLM_* rather than CLAUDE_*: Claude Code and other tools export CLAUDE_* variables
     // (e.g. CLAUDE_EFFORT=xhigh), and node --env-file never overrides an existing variable.
-    // Opus 5.5 at low effort measured fastest to first word on our calls (~0.6–1 s).
+    // Opus 5.5 at low effort measured fastest to first word on our calls (median ~0.8 s from our server in local tests).
     model: env("LLM_MODEL", "claude-opus-5-5"),
     effort: effortFrom(env("LLM_EFFORT", "low")),
     fast: env("LLM_FAST") === "1",
+    /**
+     * Also cache the conversation so far, not just the system prompt and tools.
+     * Off by default: on our 12-turn smoke test it made first words slower, not
+     * faster (median 903-1158 ms with it, 817-845 ms without), because calls are short.
+     */
+    cacheHistory: env("LLM_CACHE_HISTORY") === "1",
   },
 
   twilio: {
@@ -38,11 +44,21 @@ export const config = {
   },
 
   voice: {
-    en: { code: env("LANG_EN", "en-US"), voice: env("VOICE_EN", "UgBBYS2sOqTuMpoF3BR0") },
-    sw: { code: env("LANG_SW", "sw-KE"), voice: env("VOICE_SW", "UgBBYS2sOqTuMpoF3BR0-v4") },
+    // Speech recognition can differ per language (e.g. if Deepgram turns out weak
+    // on Kiswahili, STT_PROVIDER_SW=Google), with no code change.
+    en: {
+      code: env("LANG_EN", "en-US"),
+      voice: env("VOICE_EN", "UgBBYS2sOqTuMpoF3BR0"),
+      stt: env("STT_PROVIDER_EN", "Deepgram"),
+      speechModel: env("SPEECH_MODEL_EN", env("SPEECH_MODEL", "nova-3-general")),
+    },
+    sw: {
+      code: env("LANG_SW", "sw-KE"),
+      voice: env("VOICE_SW", "UgBBYS2sOqTuMpoF3BR0-v4"),
+      stt: env("STT_PROVIDER_SW", "Deepgram"),
+      speechModel: env("SPEECH_MODEL_SW", env("SPEECH_MODEL", "nova-3-general")),
+    },
     ttsProvider: "ElevenLabs",
-    transcriptionProvider: "Deepgram",
-    speechModel: env("SPEECH_MODEL", "nova-3-general"),
   },
 
   /**

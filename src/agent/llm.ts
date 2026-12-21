@@ -69,6 +69,8 @@ export class ClaudeLlm implements Llm {
       model: this.model,
       max_tokens: 16000,
       system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
+      // Optionally cache the conversation so far too (LLM_CACHE_HISTORY=1; see config.ts).
+      ...(config.llm.cacheHistory ? { cache_control: { type: "ephemeral" as const } } : {}),
       tools: req.tools,
       messages: req.messages,
       thinking: { type: "adaptive" },

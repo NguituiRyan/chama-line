@@ -1,0 +1,24 @@
+# Keeps a free-tier host (e.g. Render) awake during judging by fetching
+# /healthz every 10 minutes. Off by default: it does nothing until the
+# repository variable KEEPALIVE_URL is set (Settings > Secrets and variables >
+# Actions > Variables), e.g. https://chamaline.onrender.com. Delete the
+# variable to stop it. Not needed on Azure App Service with Always On.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.KEEPALIVE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: GET /healthz
+        env:
+          KEEPALIVE_URL: ${{ vars.KEEPALIVE_URL }}
+        run: curl --fail --silent --show-error --max-time 30 --retry 2 "${KEEPALIVE_URL%/}/healthz"

@@ -28,3 +28,7 @@ public/app.js.map
 
 # local tooling
 .claude/
+
+# deploy package (npm run package)
+deploy/
+*.zip

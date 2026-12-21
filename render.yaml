@@ -1,0 +1,49 @@
+# Render fallback host (Blueprint). Azure App Service is the main host: see DEPLOY.md.
+# Free web services sleep after 15 minutes without traffic, and a sleeping
+# service drops Twilio's first webhook. Use a paid instance for judging, or set
+# the KEEPALIVE_URL repository variable (see .github/workflows/keepalive.yml).
+services:
+  - type: web
+    name: chamaline
+    runtime: node
+    # Next to Twilio's default (US East) media region and the Claude API.
+    region: virginia
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # The service's own https URL, e.g. https://chamaline.onrender.com (no trailing slash).
+      - key: PUBLIC_URL
+        sync: false
+      - key: LLM_MODE
+        value: claude
+      - key: LLM_MODEL
+        value: claude-opus-5-5
+      - key: LLM_EFFORT
+        value: low
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_API_KEY_SID
+        sync: false
+      - key: TWILIO_API_KEY_SECRET
+        sync: false
+      - key: TWILIO_TWIML_APP_SID
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: TWILIO_VALIDATE_SIGNATURES
+        value: "1"
+      - key: CALL_ME_ALLOWED_PREFIXES
+        value: "+1,+44,+254"
+      - key: CALL_ME_MAX_PER_HOUR
+        value: "20"
+      - key: MAX_CALL_SECONDS
+        value: "420"

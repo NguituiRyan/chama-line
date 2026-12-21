@@ -58,10 +58,12 @@ bus.on((e) => void events.push({ ...e, at: performance.now() }));
 class Phone {
   ws = new WebSocket(url);
   firstTokenAt = 0;
+  lastFrameAt = 0;
   callId = "";
   ended = false;
   constructor(readonly name: string) {
     this.ws.on("message", (d) => {
+      this.lastFrameAt = performance.now();
       const m = JSON.parse(d.toString()) as { type: string; token?: string };
       if (m.type === "text" && m.token && !this.firstTokenAt) this.firstTokenAt = performance.now();
       if (m.type === "end") this.ended = true;
@@ -98,7 +100,11 @@ async function dial(p: Phone, setup: Record<string, string>) {
   const started = await waitFor(() => events.slice(from).find((e): e is Extract<Stamped, { type: "call" }> => e.type === "call" && e.state === "started"));
   p.callId = started.callId;
   await waitFor(() => agentLine(p.callId, from)); // greeting
+  await settled(p);
 }
+
+/** The bus can report a reply before its last socket frames arrive; wait for the line to go quiet so they aren't timed as the next turn. */
+const settled = (p: Phone) => waitFor(() => performance.now() - p.lastFrameAt > 150);
 
 /** Caller speech (or keypad digits), then the agent's whole turn. */
 async function turn(p: Phone, input: string, keypad = false) {
@@ -109,6 +115,7 @@ async function turn(p: Phone, input: string, keypad = false) {
   if (keypad) for (const d of input) p.send({ type: "dtmf", digit: d });
   else p.send({ type: "prompt", voicePrompt: input, lang: "en-US", last: true });
   const done = await waitFor(() => agentLine(p.callId, from));
+  await settled(p);
   const first = p.firstTokenAt ? Math.round(p.firstTokenAt - t0) : -1;
   if (first > 0) firstWords.push(first);
   const tools = events.slice(from).flatMap((e) => (e.type === "tool" && e.callId === p.callId ? [`${e.name}(${e.summary})`] : []));
@@ -160,7 +167,9 @@ try {
 } finally {
   const sorted = [...firstWords].sort((a, b) => a - b);
   const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? -1;
-  out.push(`\n${config.llm.model}, effort ${config.llm.effort}${config.llm.fast ? ", fast" : ""}: first word median ${pct(0.5)}ms, slowest ${pct(1)}ms over ${sorted.length} turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  const p90 = sorted[Math.max(0, Math.ceil(0.9 * sorted.length) - 1)] ?? -1;
+  out.push(`\n${config.llm.model}, effort ${config.llm.effort}${config.llm.fast ? ", fast" : ""}, history cache ${config.llm.cacheHistory ? "on" : "off"}: first word median ${pct(0.5)}ms, p90 ${p90}ms, slowest ${pct(1)}ms over ${sorted.length} turns; ${Math.round((performance.now() - t0) / 1000)}s total`);
+  out.push(`first words (ms): ${firstWords.join(", ")}`);
   out.push(failed ? "SMOKE TEST FAILED" : "SMOKE TEST PASSED");
   console.log(out.join("\n"));
   app.close();

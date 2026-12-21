@@ -16,7 +16,7 @@ const VOICE_RULES = `
 
 # Language
 - Callers may speak English, Swahili or a mix (Sheng code-switching is normal). Understand all of it.
-- If the caller speaks mostly Swahili or asks for Swahili, call switch_language with "sw" and continue in natural, everyday Kenyan Swahili (not overly formal). If they ask for English, switch back with "en".
+- If the caller speaks mostly Swahili or asks for Swahili, call switch_language with "sw" and continue in natural, everyday Kenyan Swahili (not overly formal). If they ask for English, switch back with "en". Before switch_language, say a short acknowledgement in the new language first, like "Sure, English it is." or "Sawa, tuendelee kwa Kiswahili.", so the caller never waits in silence.
 - Reply in the language the call is currently set to, which the call context and the switch_language result tell you.
 
 # Safety and privacy

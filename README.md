@@ -112,10 +112,11 @@ npm test
 With an Anthropic key in `.env`, a smoke test plays two whole calls against the real model (a loan with its guarantor call in English, an M-Pesa payment in Kiswahili) and prints how long each reply takes to start. It costs a few US cents per run:
 
 ```bash
-npm run smoke
+npm run smoke     # two whole calls: a loan with its guarantor call, and a payment in Kiswahili
+npm run mixing    # code-mixed English, Kiswahili and Sheng ("Nataka loan ya elfu ishirini for three months"), a mid-call language switch and a barge-in
 ```
 
-On Claude Opus 5.5 at low effort, replies start speaking in about 0.7 to 1 second (last run: median 730 ms, slowest 991 ms over 12 turns). Before any lookup, the PIN check included, the agent says a short filler such as "Asante, let me check that.", so the caller never waits in silence.
+What is measured is the time to first spoken words **from our server, in local tests**: from the caller's words arriving to the first words of the reply leaving the server, before phone speech recognition and the voice are added. On Claude Opus 5.5 at low effort, the median was 0.8 s (815 ms), p90 1.1 s and the slowest 1.6 s, over 33 turns in three runs of these two scripts on 22 Dec 2026. The time on a real phone line is longer and is still to be measured. Before any lookup, the PIN check included, the agent says a short filler such as "Asante, let me check that.", and before switching language it says a short line in the new language, so the caller never waits in silence.
 
 If the Claude API fails mid-call (an outage, a rate limit, credit running out), the turn is re-run on the offline brain before the caller has heard a word. Later turns stay on it for a short cool-off, so the line keeps talking (`src/agent/fallback.ts`; `/healthz` shows when the backup is active).
 
@@ -131,7 +132,9 @@ Copy `.env.example` to `.env` and fill in:
 | `TWILIO_PHONE_NUMBER` | a voice number. Set its **A call comes in** webhook to `POST {PUBLIC_URL}/twiml/inbound` |
 | `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | browser calling: create an API key, and a TwiML App whose Voice URL is `POST {PUBLIC_URL}/twiml/inbound` |
 
-Host it anywhere that runs a long-lived Node process with WebSockets (Render, Railway, Fly.io, a VM). Serverless functions won't hold the call socket. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`.
+Host it anywhere that runs a long-lived Node 22 process with WebSockets. Serverless functions won't hold the call socket. **[DEPLOY.md](DEPLOY.md)** has copy-paste commands for Azure App Service (the main host) and a Render fallback (`render.yaml`); **[GO-LIVE.md](GO-LIVE.md)** is the ordered checklist from a Twilio account to a submitted entry. `npm run check:live -- <url>` checks a deployed copy from outside. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`.
+
+If a caller goes quiet, Chama Line asks "Are you still there?" (in the call's language) after 12 seconds of silence, then says goodbye and hangs up 15 seconds later (`IDLE_NUDGE_MS`, `IDLE_HANGUP_MS`). ConversationRelay doesn't report when its voice has finished speaking unless speaker events are on, so the timer starts from an estimate of when the last words finish playing.
 
 Demo safety limits (all configurable): outbound "call me" only to `+1`, `+44` and `+254` numbers, 20 an hour overall and 4 per visitor; each call is capped at 7 minutes; at most 12 simulator sessions at once. The seeded members' phone numbers are fictional and never dialled.
 
@@ -158,7 +161,9 @@ src/
   twiml.ts             <Connect><ConversationRelay> TwiML with English and Swahili <Language>s
 web/app.ts             the demo page (Twilio Voice SDK and the browser-speech simulator)
 public/                page shell and styles
-test/                  ledger tests and end-to-end call tests
+test/                  ledger, session (barge-in, silence, protocol edges, model failures), flow and end-to-end call tests;
+                       claude-smoke.ts and claude-mixing.ts run against the real model
+scripts/               package.mjs (zip for Azure), check-live.mjs (checks a deployed copy)
 ```
 
 ## Licence

@@ -38,8 +38,8 @@ export function relayTwiml(o: RelayTwimlOptions): string {
     language: v[lang].code,
     ttsProvider: v.ttsProvider,
     voice: v[lang].voice,
-    transcriptionProvider: v.transcriptionProvider,
-    speechModel: v.speechModel,
+    transcriptionProvider: v[lang].stt,
+    speechModel: v[lang].speechModel,
     interruptible: "any",
     dtmfDetection: "true",
     hints: o.hints?.join(","),
@@ -52,8 +52,8 @@ export function relayTwiml(o: RelayTwimlOptions): string {
           code: v[l].code,
           ttsProvider: v.ttsProvider,
           voice: v[l].voice,
-          transcriptionProvider: v.transcriptionProvider,
-          speechModel: v.speechModel,
+          transcriptionProvider: v[l].stt,
+          speechModel: v[l].speechModel,
         })}/>`,
     )
     .join("");
