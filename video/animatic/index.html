@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Chama Line — demo video animatic</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+:root{--bg:#f5efe3;--ink:#1b2a22;--accent:#0f5c40;--gold:#e0a53a;--slot:#b8502c;--muted:#6b6355}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+#root{position:relative;width:100%;height:100%;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif}
+.card{position:absolute;inset:0;background:var(--bg);overflow:hidden}
+.inner{position:absolute;left:192px;right:192px;top:250px}
+h1{font-family:'Playfair Display',serif;font-size:132px;line-height:1.02;color:var(--accent);font-weight:700}
+h2{font-family:'Playfair Display',serif;font-size:76px;line-height:1.05;margin:18px 0 26px;color:#fff}
+.sub{font-size:46px;margin-top:26px;color:var(--ink)}
+.note{font-size:30px;margin-top:34px;color:var(--muted)}
+.eyebrow{font-size:30px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:40px}
+.slot{background:repeating-linear-gradient(135deg,var(--slot) 0 60px,color-mix(in srgb,var(--slot) 86%,#000) 60px 120px)}
+.slotcard{top:150px;color:#fff;background:#0009;padding:40px 48px;border-radius:20px;left:150px;right:150px}
+.slotcard .tag{display:inline-block;font-size:30px;font-weight:700;letter-spacing:.08em;background:#000a;padding:10px 20px;border-radius:8px}
+.slotcard .what{font-size:38px;line-height:1.35;max-width:1500px}
+.slotcard .rec{font-size:30px;margin-top:30px;font-weight:700}
+.slotcard .lower{font-size:30px;margin-top:10px}
+.slotcard .rule{font-size:28px;margin-top:10px}
+.cap{position:absolute;left:192px;right:192px;bottom:120px;font-size:34px;line-height:1.35;color:var(--ink);background:color-mix(in srgb,var(--bg) 70%,#000);padding:18px 26px;border-radius:12px}
+.tc{position:absolute;right:120px;top:70px;font-size:28px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.slot .tc{color:#fff;background:#000a;padding:6px 12px;border-radius:6px}
+.bar{position:absolute;left:0;bottom:0;height:10px;width:100%;background:var(--gold);transform-origin:0 50%}
+.full{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain;background:#f5efe3}
+.tree{position:absolute;right:120px;bottom:0;width:760px;height:auto;opacity:.95}
+.endcard h1{font-size:150px}
+.endcard .links{font-size:34px;margin-top:50px}
+.endcard .by{font-size:32px;margin-top:22px;color:var(--muted)}
+.endcard .credit{font-size:30px;margin-top:60px;color:var(--muted)}
+.arch{display:flex;align-items:stretch;gap:18px}
+.arch .node{flex:1;border:3px solid var(--accent);border-radius:18px;padding:24px;font-size:28px;line-height:1.35}
+.arch .node b{display:block;font-family:'Playfair Display',serif;font-size:36px;margin-bottom:10px;color:var(--accent)}
+.arch .tw{background:#ffffff10} .arch .cl{background:#00000040}
+.arch .edge{align-self:center;font-size:28px;color:var(--muted)}
+.arch2{display:flex;gap:40px;margin-top:40px;font-size:28px;color:var(--ink)}
+.arch2 span{border-top:3px solid var(--gold);padding-top:12px}
+</style>
+  </head>
+  <body>
+    <!-- Animatic skeleton for timing only. Generated from the measured Kokoro narration (see ../narration/timing.md).
+         Striped cards are FOOTAGE SLOTS: real call footage goes there, never simulated calls. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="160.68" data-width="1920" data-height="1080">
+      <section id="b-f1" class="clip card slot" data-start="0.0" data-duration="13.0" data-track-index="1" data-track-kind="graphics" style="z-index:1"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F1 · 13.0 s · REAL CALL</p><h2>Cold open: the guarantor&#x27;s phone rings</h2><p class="what">Borrower: “Can I borrow thirty thousand shillings over three months?” → “My guarantor is Akinyi.” → Chama Line says it is calling her now → phone 2 rings twice → answered.</p><p class="rec">Record: SHOTLIST Take 1, steps 4–7</p><p class="lower">Lower-third: Live call · Chama Line demo page · Twilio Voice SDK</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F1 · 0.0–13.0 s</p><div class="bar" id="b-f1-bar"></div></section>
+      <section id="b-n01" class="clip card" data-start="13.0" data-duration="18.783" data-track-index="1" data-track-kind="graphics" style="z-index:2"><div class="inner"><h1>Chama Line</h1><p class="sub">A treasurer you can phone, for Kenya’s savings groups</p><p class="note">About 1 in 3 Kenyan adults are in an informal group (FinAccess 2024)</p></div><p class="cap" data-layout-allow-caption-zone>This is Chama Line: a treasurer you can phone, for chamas, Kenya&#x27;s savings groups. About one in three Kenyan adults is in one. The treasurer answers the same questions every week. Did my M-Pesa arrive? How much do I owe? Can I borrow? And every member, smartphone or not, can make a call.</p><p class="tc">N01 · 13.0–31.8 s</p><div class="bar" id="b-n01-bar"></div></section>
+      <section id="b-n02" class="clip card" data-start="31.783" data-duration="7.177" data-track-index="1" data-track-kind="graphics" style="z-index:3"><div class="inner"><h1>From the top</h1><p class="sub">Demo page · Wanjiru Kamau · Call Chama Line</p></div><p class="cap" data-layout-allow-caption-zone>Here is that call from the start, on the demo page. Nothing about the account is said until the PIN matches.</p><p class="tc">N02 · 31.8–39.0 s</p><div class="bar" id="b-n02-bar"></div></section>
+      <section id="b-f2" class="clip card slot" data-start="38.96" data-duration="9.0" data-track-index="1" data-track-kind="graphics" style="z-index:4"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F2 · 9.0 s · REAL CALL</p><h2>PIN on the keypad, then the balance</h2><p class="what">Taps 1 2 3 4 → “What’s my balance?” → savings and what is due (trimmed).</p><p class="rec">Record: SHOTLIST Take 1, steps 1–3</p><p class="lower">Lower-third: Live call · demo page · Twilio Voice SDK</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F2 · 39.0–48.0 s</p><div class="bar" id="b-f2-bar"></div></section>
+      <section id="b-n03" class="clip card" data-start="47.96" data-duration="8.031" data-track-index="1" data-track-kind="graphics" style="z-index:5"><div class="inner"><h1>Paused</h1><p class="sub">Phone 1: on the line · Phone 2: ringing</p><p class="note">Freeze frame from Take 1, step 6</p></div><p class="cap" data-layout-allow-caption-zone>The guarantor&#x27;s own savings stand behind this loan. So Chama Line phones the guarantor now, while the borrower stays on the line.</p><p class="tc">N03 · 48.0–56.0 s</p><div class="bar" id="b-n03-bar"></div></section>
+      <section id="b-f4" class="clip card slot" data-start="55.991" data-duration="16.0" data-track-index="1" data-track-kind="graphics" style="z-index:6"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F4 · 16.0 s · REAL CALL</p><h2>The guarantor’s call</h2><p class="what">“Yes, it’s me.” → PIN “two four six eight” → hears the amount and her cover → “Yes, I accept.”</p><p class="rec">Record: SHOTLIST Take 1, steps 6–9</p><p class="lower">Lower-third: Second live call · placed by Chama Line through Twilio</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F4 · 56.0–72.0 s</p><div class="bar" id="b-f4-bar"></div></section>
+      <section id="b-f5" class="clip card slot" data-start="71.991" data-duration="6.0" data-track-index="1" data-track-kind="graphics" style="z-index:7"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F5 · 6.0 s · REAL CALL</p><h2>Back in the borrower’s call</h2><p class="what">Chama Line tells the borrower the guarantor accepted, without being asked.</p><p class="rec">Record: SHOTLIST Take 1, step 10</p><p class="lower">Lower-third: Same live call, resumed</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F5 · 72.0–78.0 s</p><div class="bar" id="b-f5-bar"></div></section>
+      <section id="b-n04" class="clip card" data-start="77.991" data-duration="9.225" data-track-index="1" data-track-kind="graphics" style="z-index:8"><div class="inner"><h1>The chama’s books, live</h1><p class="sub">Loan: awaiting treasurer → Approve as treasurer</p><p class="note">F6: screen only, no call audio</p></div><p class="cap" data-layout-allow-caption-zone>The answer goes straight back into the borrower&#x27;s call. The loan lands in the chama&#x27;s books, and the treasurer approves it. Chama Line never moves money.</p><p class="tc">N04 · 78.0–87.2 s</p><div class="bar" id="b-n04-bar"></div></section>
+      <section id="b-n05" class="clip card" data-start="87.216" data-duration="7.433" data-track-index="1" data-track-kind="graphics" style="z-index:9"><div class="inner"><h1>Kiswahili</h1><p class="sub">A supporting beat, not the headline</p></div><p class="cap" data-layout-allow-caption-zone>Members can also use Kiswahili. Ask, and Chama Line switches language mid-call, for listening and for speaking.</p><p class="tc">N05 · 87.2–94.6 s</p><div class="bar" id="b-n05-bar"></div></section>
+      <section id="b-f7" class="clip card slot" data-start="94.649" data-duration="12.0" data-track-index="1" data-track-kind="graphics" style="z-index:10"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F7 · 12.0 s · REAL CALL</p><h2>Kiswahili, mid-call (English subtitles)</h2><p class="what">“Tuongee Kiswahili.” (Let’s speak Kiswahili.) → “Nadaiwa kiasi gani?” (How much do I owe?) → replies in Kiswahili, subtitled from the live feed.</p><p class="rec">Record: SHOTLIST Take 2</p><p class="lower">Lower-third: Live call · demo page</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F7 · 94.6–106.6 s</p><div class="bar" id="b-f7-bar"></div></section>
+      <section id="b-n06" class="clip card" data-start="106.649" data-duration="2.975" data-track-index="1" data-track-kind="graphics" style="z-index:11"><div class="inner"><h1>Talk over it</h1><p class="sub">Barge-in</p></div><p class="cap" data-layout-allow-caption-zone>And if you talk over it, it stops and listens.</p><p class="tc">N06 · 106.6–109.6 s</p><div class="bar" id="b-n06-bar"></div></section>
+      <section id="b-f8" class="clip card slot" data-start="109.624" data-duration="5.0" data-track-index="1" data-track-kind="graphics" style="z-index:12"><div class="inner slotcard"><p class="tag">FOOTAGE SLOT F8 · 5.0 s · REAL CALL</p><h2>Barge-in</h2><p class="what">Half a second of the cut-off sentence → “Sorry, just tell me what’s due before the next meeting.” → it stops and answers.</p><p class="rec">Record: SHOTLIST Take 3</p><p class="lower">Lower-third: Live call · demo page</p><p class="rule">Narration silent · call audio only · burn in captions</p></div><p class="tc">F8 · 109.6–114.6 s</p><div class="bar" id="b-f8-bar"></div></section>
+      <section id="b-n07" class="clip card" data-start="114.624" data-duration="24.457" data-track-index="1" data-track-kind="graphics" style="z-index:13"><img class="full" src="assets/architecture.png" alt="Architecture diagram"><p class="cap" data-layout-allow-caption-zone>Twilio ConversationRelay handles the call: speech to text, text to speech, interruptions and the keypad. Each turn goes over a WebSocket to the server, where Claude streams its reply and calls tools on the chama&#x27;s ledger. The money rules live in code, not in the prompt. For a loan, the server places a second call through Twilio, and the guarantor&#x27;s answer goes straight into the borrower&#x27;s live call.</p><p class="tc">N07 · 114.6–139.1 s</p><div class="bar" id="b-n07-bar"></div></section>
+      <section id="b-n08" class="clip card" data-start="139.081" data-duration="10.228" data-track-index="1" data-track-kind="graphics" style="z-index:14"><div class="inner"><h1>≈ 0.7–0.9 s</h1><p class="sub">In our local tests: server to first spoken words</p><p class="note">npm run smoke · Claude Opus 5.5 · not a phone-call latency figure · update to the builder’s measured median</p></div><p class="cap" data-layout-allow-caption-zone>In our local tests, the server had its first spoken words ready in about seven to nine tenths of a second. Before any lookup, Chama Line says a few words first.</p><p class="tc">N08 · 139.1–149.3 s</p><div class="bar" id="b-n08-bar"></div></section>
+      <section id="b-n09" class="clip card end" data-start="149.309" data-duration="8.372" data-track-index="1" data-track-kind="graphics" style="z-index:15"><div class="inner endcard"><h1>Chama Line</h1><p class="sub">A treasurer you can phone. It rings your guarantor mid-call.</p><p class="links">Demo: ⟨demo URL⟩ · Call: ⟨number⟩ · Code: ⟨repo URL⟩</p><p class="by">Ryan Nguitui · Nairobi</p><p class="credit">Built by Rytrix · rytrix.co.ke</p></div><p class="cap" data-layout-allow-caption-zone>Chama Line. Any phone, and a guarantor who can say yes in the middle of your call. Try it on the demo page, or call the number.</p><p class="tc">N09 · 149.3–157.7 s</p><div class="bar" id="b-n09-bar"></div></section>
+      <section id="b-end" class="clip card end" data-start="157.681" data-duration="3.0" data-track-index="1" data-track-kind="graphics" style="z-index:16"><div class="inner endcard"><h1>Chama Line</h1><p class="sub">A treasurer you can phone. It rings your guarantor mid-call.</p><p class="links">Demo: ⟨demo URL⟩ · Call: ⟨number⟩ · Code: ⟨repo URL⟩</p><p class="by">Ryan Nguitui · Nairobi</p><p class="credit">Built by Rytrix · rytrix.co.ke</p></div><p class="tc">END · 157.7–160.7 s</p><div class="bar" id="b-end-bar"></div></section>
+      <audio id="a-n01" class="clip" src="assets/narration/01-problem.wav" data-start="13.0" data-duration="18.283" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n02" class="clip" src="assets/narration/02-pin.wav" data-start="31.783" data-duration="6.677" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n03" class="clip" src="assets/narration/03-guarantor.wav" data-start="47.96" data-duration="7.531" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n04" class="clip" src="assets/narration/04-answer.wav" data-start="77.991" data-duration="8.725" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n05" class="clip" src="assets/narration/05-kiswahili.wav" data-start="87.216" data-duration="6.933" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n06" class="clip" src="assets/narration/06-barge-in.wav" data-start="106.649" data-duration="2.475" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n07" class="clip" src="assets/narration/07-architecture.wav" data-start="114.624" data-duration="23.957" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n08" class="clip" src="assets/narration/08-speed.wav" data-start="139.081" data-duration="9.728" data-track-index="2" data-volume="1"></audio>
+      <audio id="a-n09" class="clip" src="assets/narration/09-close.wav" data-start="149.309" data-duration="7.872" data-track-index="2" data-volume="1"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#b-f1-bar",{scaleX:0},{scaleX:1,duration:12.950,ease:"none"},0.0);
+      tl.fromTo("#b-f1 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},0.0);
+      tl.fromTo("#b-n01-bar",{scaleX:0},{scaleX:1,duration:18.733,ease:"none"},13.0);
+      tl.fromTo("#b-n01 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},13.0);
+      tl.fromTo("#b-n02-bar",{scaleX:0},{scaleX:1,duration:7.127,ease:"none"},31.783);
+      tl.fromTo("#b-n02 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},31.783);
+      tl.fromTo("#b-f2-bar",{scaleX:0},{scaleX:1,duration:8.950,ease:"none"},38.96);
+      tl.fromTo("#b-f2 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},38.96);
+      tl.fromTo("#b-n03-bar",{scaleX:0},{scaleX:1,duration:7.981,ease:"none"},47.96);
+      tl.fromTo("#b-n03 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},47.96);
+      tl.fromTo("#b-f4-bar",{scaleX:0},{scaleX:1,duration:15.950,ease:"none"},55.991);
+      tl.fromTo("#b-f4 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},55.991);
+      tl.fromTo("#b-f5-bar",{scaleX:0},{scaleX:1,duration:5.950,ease:"none"},71.991);
+      tl.fromTo("#b-f5 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},71.991);
+      tl.fromTo("#b-n04-bar",{scaleX:0},{scaleX:1,duration:9.175,ease:"none"},77.991);
+      tl.fromTo("#b-n04 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},77.991);
+      tl.fromTo("#b-n05-bar",{scaleX:0},{scaleX:1,duration:7.383,ease:"none"},87.216);
+      tl.fromTo("#b-n05 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},87.216);
+      tl.fromTo("#b-f7-bar",{scaleX:0},{scaleX:1,duration:11.950,ease:"none"},94.649);
+      tl.fromTo("#b-f7 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},94.649);
+      tl.fromTo("#b-n06-bar",{scaleX:0},{scaleX:1,duration:2.925,ease:"none"},106.649);
+      tl.fromTo("#b-n06 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},106.649);
+      tl.fromTo("#b-f8-bar",{scaleX:0},{scaleX:1,duration:4.950,ease:"none"},109.624);
+      tl.fromTo("#b-f8 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},109.624);
+      tl.fromTo("#b-n07-bar",{scaleX:0},{scaleX:1,duration:24.407,ease:"none"},114.624);
+      tl.fromTo("#b-n08-bar",{scaleX:0},{scaleX:1,duration:10.178,ease:"none"},139.081);
+      tl.fromTo("#b-n08 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},139.081);
+      tl.fromTo("#b-n09-bar",{scaleX:0},{scaleX:1,duration:8.322,ease:"none"},149.309);
+      tl.fromTo("#b-n09 .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},149.309);
+      tl.fromTo("#b-end-bar",{scaleX:0},{scaleX:1,duration:2.950,ease:"none"},157.681);
+      tl.fromTo("#b-end .inner",{opacity:0,y:18},{opacity:1,y:0,duration:0.45,ease:"power2.out"},157.681);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
