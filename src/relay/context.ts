@@ -1,0 +1,32 @@
+import type { Lang } from "../chama/money.ts";
+import type { CallRole, Channel } from "../events.ts";
+import type { Route } from "../telephony.ts";
+
+export interface CallContext {
+  callId: string;
+  role: CallRole;
+  channel: Channel;
+  from: string;
+  lang: Lang;
+  /** Member this call is expected to be with: outbound callee, or the member picked on the demo page. */
+  expectedMemberId?: string;
+  /** Member whose phone number matches caller ID. */
+  callerIdMemberId?: string;
+  verifiedMemberId?: string;
+  pinAttempts: number;
+  locked: boolean;
+  /** Guarantor calls: the loan being asked about. */
+  loanId?: string;
+  /** Member line: loans this call is waiting on a guarantor for. */
+  watchingLoans: Set<string>;
+  /** Demo: where to ring guarantors and reminders (browser phone, simulated phone, judge's mobile). */
+  route: Route;
+  greeting: string;
+  endRequested?: { reason: string };
+}
+
+/** What tools may ask of the live call. */
+export interface SessionApi {
+  ctx: CallContext;
+  setLanguage(lang: Lang): void;
+}

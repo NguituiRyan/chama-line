@@ -21,3 +21,7 @@ video/renders/
 Thumbs.db
 .vscode/
 *.log
+
+# build output
+public/app.js
+public/app.js.map
