@@ -27,7 +27,7 @@ A bilingual voice treasurer for Kenyan savings groups: check balances, log M-Pes
 ## About the project
 
 ### Inspiration
-About a third of Kenyan adults save through a chama, a group that pools a fixed amount every month and lends to its own members (FinAccess 2024). The books are usually an exercise book and a WhatsApp group, and the treasurer spends evenings answering the same calls: *how much do I owe? did my M-Pesa reach you? can I borrow?* Many members don't have smartphones or data, but everyone can make a phone call. ⟨Optional, Ryan to confirm: "I built it with a real chama in my own family in mind."⟩
+Around a third of Kenyan adults take part in informal groups (FinAccess 2024), and the chama is the best known: a group that pools a fixed amount every month and lends to its own members. The books are usually an exercise book and a WhatsApp group, and the treasurer spends evenings answering the same calls: *how much do I owe? did my M-Pesa reach you? can I borrow?* Many members don't have smartphones or data, but everyone can make a phone call. ⟨Optional, Ryan to confirm: "I built it with a real chama in my own family in mind."⟩
 
 ### What it does
 Members call Chama Line in English or Kiswahili and can switch at any time. After a PIN check (spoken or on the keypad), it can:

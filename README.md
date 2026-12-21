@@ -5,7 +5,7 @@ Members phone Chama Line to check their balance and arrears, report an M-Pesa co
 
 Built on **Twilio ConversationRelay** (speech in and out, barge-in, keypad) and **Claude** (tool calling over a chama ledger).
 
-> About a third of Kenyan adults save in a chama (FinAccess 2024). Most of the records live in exercise books and WhatsApp groups, and the treasurer answers the same questions every week. Chama Line works on any phone: no app, no smartphone, no data bundle.
+> Around a third of Kenyan adults take part in informal groups such as chamas ([FinAccess 2024](https://www.fsdkenya.org/blogs-publications/finaccess-2024-spotlight-1/)). Most of the records live in exercise books and WhatsApp groups, and the treasurer answers the same questions every week. Chama Line works on any phone: no app, no smartphone, no data bundle.
 
 - **Live demo:** _link added at deployment_
 - **Call it:** _number added at deployment_
