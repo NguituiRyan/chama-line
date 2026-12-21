@@ -102,6 +102,7 @@ const mpesaIn = (t: string) => t.toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(
 
 const say = (lang: Lang, en: string, sw: string) => (lang === "sw" ? sw : en);
 const m = (o: unknown, lang: Lang) => (o as { en: string; sw: string })[lang];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function respondToTool(name: string, r: Record<string, unknown>, lang: Lang, role: string): Plan {
   const err = r.error as string | undefined;
@@ -158,12 +159,12 @@ function respondToTool(name: string, r: Record<string, unknown>, lang: Lang, rol
       return {
         text: say(
           lang,
-          `${(r.borrower as { firstName: string }).firstName} has asked to borrow ${m(r.amount, lang)} over ${r.months} months, repaying ${m(r.monthlyRepayment, lang)} a month. ${m(r.coverHeldFromYourSavings, lang)} of your savings would be held as cover. Do you accept to guarantee it?`,
-          `${(r.borrower as { firstName: string }).firstName} ameomba kukopa ${m(r.amount, lang)} kwa miezi ${r.months}, akilipa ${m(r.monthlyRepayment, lang)} kila mwezi. ${m(r.coverHeldFromYourSavings, lang)} ya akiba yako itashikiliwa kama dhamana. Unakubali kumdhamini?`,
+          `${(r.borrower as { firstName: string }).firstName} has asked to borrow ${m(r.amount, lang)} over ${r.months} months, repaying ${m(r.monthlyRepayment, lang)} a month. ${cap(m(r.coverHeldFromYourSavings, lang))} of your savings would be held as cover. Do you accept to guarantee it?`,
+          `${(r.borrower as { firstName: string }).firstName} ameomba kukopa ${m(r.amount, lang)} kwa miezi ${r.months}, akilipa ${m(r.monthlyRepayment, lang)} kila mwezi. ${cap(m(r.coverHeldFromYourSavings, lang))} ya akiba yako itashikiliwa kama dhamana. Unakubali kumdhamini?`,
         ),
       };
     case "record_guarantor_decision":
-      return { text: say(lang, "Thank you. I'll let them and the treasurer know. Goodbye!", "Asante sana. Nitawajulisha na mweka hazina. Kwaheri!"), tool: { name: "end_call", input: { reason: "guarantor answered" } } };
+      return { text: say(lang, "I'll let them and the treasurer know. Goodbye!", "Nitawajulisha na mweka hazina. Kwaheri!"), tool: { name: "end_call", input: { reason: "guarantor answered" } } };
     case "record_promise":
       return { text: say(lang, "Thank you, I've noted that for the treasurer. Goodbye!", "Asante, nimemwandikia mweka hazina. Kwaheri!"), tool: { name: "end_call", input: { reason: "promise recorded" } } };
     case "switch_language":

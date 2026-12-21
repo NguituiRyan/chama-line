@@ -130,6 +130,7 @@ export class RelaySession implements SessionApi {
       channel: this.ctx.channel,
       direction: role === "member" ? "inbound" : "outbound",
       label: who ? `${ledger.member(who).name}${role === "member" ? "" : ` (${role})`}` : msg.from || "Unknown caller",
+      owner: this.owner(),
     });
     if (this.ctx.greeting) bus.emit({ type: "transcript", callId: this.ctx.callId, speaker: "agent", text: this.ctx.greeting, lang });
   }
@@ -164,8 +165,15 @@ export class RelaySession implements SessionApi {
         channel: this.ctx.channel,
         direction: this.ctx.role === "member" ? "inbound" : "outbound",
         label: `${Math.round((Date.now() - this.startedAt) / 1000)}s`,
+        owner: this.owner(),
       });
     }
+  }
+
+  /** The demo page this call belongs to, so each visitor sees their own calls. */
+  private owner(): string | undefined {
+    const r = this.ctx.route;
+    return r.kind === "sim" ? r.pageId : r.kind === "client" ? r.identity.replace(/^web-/, "") : undefined;
   }
 
   // ------------------------------------------------------------------ turns
@@ -255,7 +263,7 @@ export class RelaySession implements SessionApi {
       } catch (err) {
         this.current = null;
         if (this.aborted || isAbort(err)) {
-          this.flushTranscript(spokenTurn + spokenSegment, true);
+          this.flushTranscript(`${spokenTurn} ${spokenSegment}`, true);
           return;
         }
         console.error(`[relay ${this.ctx.callId}] LLM error`, err);
@@ -269,13 +277,13 @@ export class RelaySession implements SessionApi {
       }
       this.current = null;
       if (this.aborted) {
-        this.flushTranscript(spokenTurn + spokenSegment, true);
+        this.flushTranscript(`${spokenTurn} ${spokenSegment}`, true);
         return;
       }
 
       // Keep the assistant turn exactly as returned (thinking blocks included).
       this.messages.push({ role: "assistant", content: result.content as ContentBlockParam[] });
-      spokenTurn += spokenSegment;
+      spokenTurn = spokenTurn && spokenSegment ? `${spokenTurn} ${spokenSegment}` : spokenTurn + spokenSegment;
 
       const toolUses = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
       if (result.stopReason === "refusal" && !spokenSegment) {

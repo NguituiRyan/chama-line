@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chama Line: call your chama, in English or Kiswahili</title>
+  <meta name="description" content="Chama Line is a voice treasurer for Kenyan savings groups. Members call to check balances, record M-Pesa contributions and ask for loans, and the agent phones the guarantor mid-call.">
+  <meta name="theme-color" content="#0f5c40">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" aria-label="Chama Line home">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#0f5c40"/><g fill="#f6d28b"><circle cx="20" cy="9.5" r="3"/><circle cx="29.5" cy="15" r="3"/><circle cx="29.5" cy="25" r="3"/><circle cx="20" cy="30.5" r="3"/><circle cx="10.5" cy="25" r="3"/><circle cx="10.5" cy="15" r="3"/></g><path d="M16.2 16.6c.5-.5 1.3-.5 1.8 0l1.2 1.3c.4.4.4 1.1 0 1.5l-.6.6c.5 1.1 1.3 1.9 2.4 2.4l.6-.6c.4-.4 1.1-.4 1.5 0l1.3 1.2c.5.5.5 1.3 0 1.8l-.7.7c-.9.9-2.4 1-3.5.3a12 12 0 0 1-4.5-4.5c-.7-1.1-.6-2.6.3-3.5z" fill="#fff"/></svg>
+      <span>Chama Line</span>
+    </a>
+    <nav class="nav">
+      <a href="#try">Try it</a>
+      <a href="#ledger">Live books</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="status" id="status" aria-live="polite"></div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">A voice treasurer for Kenyan savings groups</p>
+      <h1>Call your chama.<br><em>Kwa Kiingereza au Kiswahili.</em></h1>
+      <p class="lede">Chama Line answers members' calls. It reads out balances and arrears and records M-Pesa contributions. When someone asks for a loan, it phones their guarantor <strong>during the call</strong> and comes back with the answer.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#try">Try a call now</a>
+        <span class="dial" id="dial-in"></span>
+      </div>
+      <ul class="facts">
+        <li><b>1 in 3</b><span>Kenyan adults use a chama (FinAccess 2024)</span></li>
+        <li><b>Any phone</b><span>No app, no data bundle, no smartphone needed</span></li>
+        <li><b>2 languages</b><span>English and Kiswahili, switch mid-call</span></li>
+      </ul>
+    </section>
+
+    <section class="try" id="try" aria-labelledby="try-title">
+      <div class="section-head">
+        <h2 id="try-title"><span class="num">1</span> Pick who you are</h2>
+        <p>These are fictional members of <b id="chama-name">Tujenge Pamoja Chama</b>. Their PINs are shown so you can play anyone.</p>
+      </div>
+      <div class="members" id="members" role="radiogroup" aria-label="Choose a member"></div>
+
+      <div class="section-head">
+        <h2><span class="num">2</span> Call Chama Line</h2>
+        <p id="try-hint">Ask for your balance, report a payment, or ask for a loan. When Chama Line rings the guarantor, the second phone rings. Answer it as the guarantor.</p>
+      </div>
+      <div class="stage">
+        <div class="phones">
+          <div id="phone1"></div>
+          <div id="phone2"></div>
+        </div>
+        <aside class="feed-card" aria-label="Live transcript">
+          <div class="feed-head">
+            <h3>Live call</h3>
+            <label class="switch"><input type="checkbox" id="feed-all"> <span>All visitors' calls</span></label>
+          </div>
+          <ol class="feed" id="feed" aria-live="polite"></ol>
+          <p class="feed-empty" id="feed-empty">The transcript and every action Chama Line takes appear here as you talk.</p>
+        </aside>
+      </div>
+      <form class="callme" id="callme" hidden>
+        <label for="callme-number"><b>Or let Chama Line call your mobile</b> as the member you picked. The guarantor call still rings on this page.</label>
+        <div class="row">
+          <input id="callme-number" type="tel" inputmode="tel" placeholder="+254 7XX XXX XXX" autocomplete="tel">
+          <button class="btn" type="submit">Call me</button>
+        </div>
+        <p class="small" id="callme-msg"></p>
+      </form>
+    </section>
+
+    <section class="ledger-sec" id="ledger" aria-labelledby="ledger-title">
+      <div class="section-head split">
+        <div>
+          <h2 id="ledger-title">The chama's books, live</h2>
+          <p id="ledger-sub">Everything Chama Line does on a call lands here at once.</p>
+        </div>
+        <button class="btn ghost" id="reset" type="button">Reset demo data</button>
+      </div>
+      <div class="ledger-grid">
+        <div class="card table-card">
+          <table class="members-table">
+            <thead><tr><th>Member</th><th>Saved</th><th id="th-month">This month</th><th>Behind</th><th>Loan</th><th>Guaranteeing</th><th><span class="sr">Actions</span></th></tr></thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+        <div class="side">
+          <div class="card">
+            <h3>Loans</h3>
+            <ul class="list" id="loans"></ul>
+          </div>
+          <div class="card">
+            <h3>Payments recorded by phone</h3>
+            <ul class="list" id="payments"></ul>
+          </div>
+          <div class="card inbox">
+            <h3>Treasurer's inbox</h3>
+            <ul class="list" id="notices"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <h2 id="how-title">How it works</h2>
+        <p>One phone call, two languages, and a second live call when a loan needs a guarantor.</p>
+      </div>
+      <div class="arch" role="img" aria-label="Architecture: a phone or browser calls Twilio; ConversationRelay does speech-to-text and text-to-speech and streams the conversation over a WebSocket to the Chama Line server, where Claude calls tools on the chama ledger. For a loan, the server places a second call to the guarantor through the Twilio API, and their answer is injected into the borrower's call.">
+        <div class="node"><b>Member's phone</b><span>Any phone, or the browser via the Twilio Voice SDK</span></div>
+        <div class="edge">voice</div>
+        <div class="node twilio"><b>Twilio ConversationRelay</b><span>Speech to text (Deepgram), text to speech (ElevenLabs), barge-in, keypad</span></div>
+        <div class="edge">WebSocket</div>
+        <div class="node core"><b>Chama Line server</b><span>Streams Claude's reply word by word. Stops the moment the caller interrupts. Checks the PIN before any account tool.</span></div>
+        <div class="edge">tools</div>
+        <div class="node"><b>Chama ledger</b><span>Savings, arrears, M-Pesa codes, loans at 5% a month, guarantor cover</span></div>
+        <div class="branch">
+          <div class="edge down">loan request</div>
+          <div class="node twilio"><b>Outbound call to the guarantor</b><span>A second ConversationRelay call. Their yes or no is injected into the borrower's live call.</span></div>
+        </div>
+      </div>
+      <ul class="points">
+        <li><b>Safe by design.</b> Account tools refuse to run until the PIN matches; three wrong PINs lock the call and alert the treasurer. Chama Line never moves money: the treasurer approves and pays out.</li>
+        <li><b>Built for how chamas work.</b> Contributions are logged against the oldest unpaid month. M-Pesa codes are checked and spelled back. Guarantors put their own savings behind a loan, so they're asked live.</li>
+        <li><b>Bilingual.</b> Members can switch between English and Kiswahili at any point. Chama Line switches its voice and its speech recognition with them.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Chama Line · demo data is fictional · open source (MIT)</p>
+    <p class="credit"><a href="https://rytrix.co.ke" target="_blank" rel="noopener">Built by Rytrix</a></p>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

@@ -25,3 +25,6 @@ Thumbs.db
 # build output
 public/app.js
 public/app.js.map
+
+# local tooling
+.claude/

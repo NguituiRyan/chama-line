@@ -7,7 +7,7 @@ export type Channel = "phone" | "browser" | "sim";
 
 export type LiveEvent =
   | { type: "snapshot"; data: unknown }
-  | { type: "call"; callId: string; state: "started" | "ended" | "ringing" | "no-answer"; role: CallRole; channel: Channel; direction: "inbound" | "outbound"; label: string }
+  | { type: "call"; callId: string; state: "started" | "ended" | "ringing" | "no-answer"; role: CallRole; channel: Channel; direction: "inbound" | "outbound"; label: string; owner?: string }
   | { type: "transcript"; callId: string; speaker: "caller" | "agent"; text: string; lang?: string }
   | { type: "tool"; callId: string; name: string; ok: boolean; summary: string }
   | { type: "lang"; callId: string; lang: string }
