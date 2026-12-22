@@ -2,9 +2,7 @@
 # Start it by pushing a change to film/upscale.json: {"in": "film/shots", "model": "realesr-general-x4v3"}
 name: film-upscale
 on:
-  push:
-    branches: [film]
-    paths: [film/upscale.json]
+  workflow_dispatch:   # started by hand only (gh workflow run); never on a push
 permissions:
   contents: read
 jobs:
@@ -12,6 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 5   # Ryan's limit: at most 5 jobs at a time
       matrix:
         k: [0, 1, 2, 3, 4, 5]
     steps:

@@ -2,10 +2,7 @@
 # Start it by pushing a change to film/hf.render.json on the `film` branch (or by workflow_dispatch if this file is on the default branch).
 name: film-hyperframes
 on:
-  push:
-    branches: [film]
-    paths: [film/hf.render.json]
-  workflow_dispatch:
+  workflow_dispatch:   # started by hand only (gh workflow run); never on a push
 permissions:
   contents: read
   actions: read
@@ -29,6 +26,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 5   # Ryan's limit: at most 5 jobs at a time
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
