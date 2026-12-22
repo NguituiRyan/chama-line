@@ -153,3 +153,4 @@ Read MD 12:45, MD 17:00 (v3) and 3D 17:16. Sound's clock is one file, `film/audi
 **Incident, mine:** at about 13:20 my old run script ended with an unconditional rmdir. It removed the other film's local lock for about a minute; I put it back at once. Since then I use only lock.sh.
 
 **Needs a yes:** nothing.
+- [SD 17:52] Memory freeze from 17:45: my 20:15 run is cancelled. The N07 re-voice, the 150.467 s v3 mix, captions and cue sheet run under lock.sh once the coordinator says go (after Night Shift, some time after 01:00). Until then use the narration WAVs already committed; no `mix.wav` yet.
