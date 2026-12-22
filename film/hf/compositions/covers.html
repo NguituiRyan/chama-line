@@ -19,14 +19,14 @@
   var sheet = document.getElementById("covers-sheet"), rule = document.getElementById("covers-rule");
   CL.paper(sheet, { seed: 23 });
   sheet.appendChild(document.getElementById("covers-edge"));
-  gsap.set(sheet, { y: 1080 });
+  gsap.set(sheet, { y: 1180 });
   gsap.set(rule, { scaleX: 0, transformOrigin: "0 50%", opacity: 0 });
   [13.0, 29.5, 89.733, 109.167, 150.833].forEach(function (T) {
     tl.set(rule, { opacity: 1, scaleX: 0 }, T - 0.40);
     tl.to(rule, { scaleX: 1, duration: 0.18, ease: "power2.out" }, T - 0.40);
-    tl.fromTo(sheet, { y: 1080 }, { y: 0, duration: 0.22, ease: "power3.in", immediateRender: false }, T - 0.22);
-    tl.set(rule, { opacity: 0 }, T - 0.076);
-    tl.fromTo(sheet, { y: 0 }, { y: -1100, duration: 0.25, ease: "power3.out", immediateRender: false }, T);
+    tl.fromTo(sheet, { y: 1180 }, { y: 0, duration: 0.22, ease: "power3.in", immediateRender: false }, T - 0.22);
+    tl.set(rule, { opacity: 0 }, T - 0.067);
+    tl.fromTo(sheet, { y: 0 }, { y: -1180, duration: 0.25, ease: "power3.out", immediateRender: false }, T);
   });
   window.__timelines = window.__timelines || {};
   window.__timelines["covers"] = tl;

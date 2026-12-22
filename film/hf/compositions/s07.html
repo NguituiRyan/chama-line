@@ -48,7 +48,7 @@
   // the paper strip
   var strip = $("strip"), inner = $("strip-in");
   inner.insertBefore(CL.paper(null, { seed: 31, ruled: false }), inner.firstChild);
-  gsap.set(strip, { y: 360 });
+  gsap.set(strip, { y: 420 });
   tl.to(strip, { y: 0, duration: 0.35, ease: "expo.out" }, T(86.95));
   K.words($("big"), "Chama Line never moves money.", [87.40, 87.52, 87.64, 87.80, 87.98], { blur: 5, dur: 0.22 });
   gsap.set($("small"), { opacity: 0 });
