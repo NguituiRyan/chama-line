@@ -1,0 +1,97 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#f5efe3}
+#s01-desk .cl-layer{transform-origin:960px 540px}
+#s01-fw{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#s01-ov{position:absolute;left:0;top:0;width:1920px;height:1080px}
+</style>
+<div id="root" data-composition-id="s01" data-start="0" data-duration="13" data-width="1920" data-height="1080">
+<!-- S01 cold open (F1, no narration). 0-2.6 s: the 2.5D desk (Scene A) dollies in until the laptop's screen hole fills the
+     frame; the F1 recording sits behind the hole, so at 2.6 it simply carries on as the flat page. Then the 2D camera pushes
+     toward phone 2 as it rings; rust branch line, focus lift, tracked labels; eases out at 7.0. -->
+<div id="s01-desk" class="cl-full">
+  <div id="s01-back" class="cl-layer"></div>
+  <div id="s01-lap" class="cl-layer"></div>
+  <div id="s01-front" class="cl-layer"></div>
+</div>
+<div id="s01-fw"><div id="s01-ov"></div></div>
+<div id="s01-desk2" class="cl-full"></div>
+<div id="s01-vig" class="cl-vig"></div>
+<div id="s01-fix" class="cl-full"></div>
+<div id="s01-tag" class="cl-tag">screen: real recording · desk: 3D (placeholder layers until the Blender stills)</div>
+</div>
+<script>
+(function () {
+  var P = "s01", tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, 0), $ = K.$, U = CL.UI;
+  // ---- Scene A layers (placeholder art; swap for assets/3d/a-*.png when they land) ----
+  var tmp = document.createElement("div"), A = CL.sceneA(tmp);
+  var back = $("back"), lap = $("lap"), front = $("front"), desk2 = $("desk2");
+  back.appendChild(CL.blurCopy(back, A.back, 7));
+  var fw = $("fw"), ov = $("ov");
+  // the F1 slot plate lives behind the screen hole, inside the same stage
+  var plate = K.slot(fw, { slot: "F1", kind: "call", color: "rust", from: 0, to: 13, slateParent: $("fix"), slateFrom: 2.6, label: [1040, 752],
+    desc: "Phone 2 rings mid-call and is answered; phone 1 goes on hold. Twilio live and Claude pills visible." });
+  fw.insertBefore(plate, ov);
+  // laptop body with the hole and the screen glare sit in a layer above the plate
+  var lapTop = CL.h("div", { id: K.id("laptop"), cls: "cl-layer", style: "transform-origin:960px 540px" }, desk2);
+  lapTop.appendChild(A.laptop);
+  var glare = CL.h("div", { id: K.id("glare"), cls: "cl-layer", style: "transform-origin:960px 540px;opacity:.3" }, desk2);
+  glare.appendChild(A.glare);
+  var frontL = CL.h("div", { id: K.id("frontl"), cls: "cl-layer", style: "transform-origin:960px 540px" }, desk2);
+  frontL.appendChild(CL.blurCopy(frontL, A.front, 9));
+  front.remove(); lap.remove();
+
+  // ---- the stage: one camera for every layer, real perspective (2.5D) ----
+  var F = CL.F, H = A.hole, D = { back: 2.4, lap: 0.9, front: 0.55 };
+  var hc = [H[0] + H[2] / 2, H[1] + H[3] / 2], sEnd = 1920 / H[2];
+  var czEnd = D.lap * (1 - 1 / sEnd), cxEnd = (hc[0] - 960) * D.lap / F, cyEnd = (hc[1] - 540) * D.lap / F;
+  function lay(el, d, c) { var k = d - c.cz, s = d / k; el.style.transform = "translate(" + (-F * c.cx / k).toFixed(2) + "px," + (-F * c.cy / k).toFixed(2) + "px) scale(" + s.toFixed(5) + ")"; return s; }
+  var cam = CL.state({ cz: 0, cx: 0, cy: 0, s: 1, fx: 960, fy: 540 }, function (c) {
+    lay(back, D.back, c); lay(lapTop, D.lap, c); lay(glare, D.lap, c); lay(frontL, D.front, c);
+    var k = D.lap - c.cz, sL = D.lap / k, tx = -F * c.cx / k, ty = -F * c.cy / k;
+    var S = (H[2] / 1920) * sL, X = 960 + (H[0] - 960) * sL + tx, Y = 540 + (H[1] - 540) * sL + ty;
+    // then the 2D virtual camera (identity until 2.6 s)
+    fw.style.transform = "translate(" + (960 - c.fx * c.s + c.s * X).toFixed(2) + "px," + (540 - c.fy * c.s + c.s * Y).toFixed(2) + "px) scale(" + (c.s * S).toFixed(5) + ")";
+  });
+  // 0-2.6: dolly straight in, power2.in (still moving when it hands over)
+  tl.to(cam, { cz: czEnd, cx: cxEnd, cy: cyEnd, duration: 2.6, ease: "power2.in" }, 0);
+  tl.to(frontL, { opacity: 0, duration: 0.25, ease: "power1.in" }, 2.1);
+  tl.to(glare, { opacity: 0, duration: 0.4, ease: "power1.in" }, 2.2);
+  tl.set([back, lapTop, frontL, glare, $("vig")], { opacity: 0 }, 2.6);
+  tl.to($("tag"), { opacity: 0, duration: 0.15 }, 2.45);
+  // 2.6-3.4: the 2D camera carries on toward phone 2, eases out
+  tl.to(cam, { s: 1.18, fx: 863, fy: 520, duration: 0.8, ease: "power2.out" }, 2.6);
+  // 7.0-7.8: ease back out to both phones and the feed, then hold
+  tl.to(cam, { s: 1.0, fx: 960, fy: 540, duration: 0.8, ease: "power2.inOut" }, 7.0);
+
+  // ---- overlays on the recording (guessed UI coordinates until locate.mjs) ----
+  var lift = K.lift(ov, { rect: U.phone2, color: "rust", at: 2.9, out: 7.0 });
+  var svg = CL.svgRoot(ov, K.id("br"));
+  var p1 = CL.mid(U.phone1), p2 = CL.mid(U.phone2), top = U.phone1[1];
+  var d = "M" + p1[0] + " " + top + " C " + p1[0] + " " + (top - 120) + ", " + p2[0] + " " + (top - 120) + ", " + p2[0] + " " + top;
+  var br = CL.sv("path", { d: d, fill: "none", stroke: CL.C.rust, "stroke-width": 6, "stroke-linecap": "round", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, svg);
+  var smp = CL.samplePath(d, 60).pts;
+  var head = CL.sv("circle", { r: 9, fill: CL.C.rust, stroke: CL.C.hi, "stroke-width": 3, opacity: 0 }, svg);
+  CL.sv("circle", { cx: p1[0], cy: top, r: 7, fill: CL.C.green, stroke: CL.C.hi, "stroke-width": 3 }, svg);
+  var tip = CL.state({ f: 0 }, function (s) { var q = CL.at(smp, s.f); head.setAttribute("cx", q[0]); head.setAttribute("cy", q[1]); });
+  gsap.set(svg, { opacity: 0 });
+  tl.set(svg, { opacity: 1 }, 2.75);
+  tl.set(head, { attr: { opacity: 1 } }, 2.75);
+  tl.to(br, { strokeDashoffset: 0, duration: 0.5, ease: "power2.inOut" }, 2.75);
+  tl.to(tip, { f: 1, duration: 0.5, ease: "power2.inOut" }, 2.75);
+  tl.set(head, { attr: { opacity: 0 } }, 3.27);
+  tl.to(svg, { opacity: 0, duration: 0.2 }, 6.8);
+  K.chip(ov, { text: "The guarantor's phone", color: "rust", x: 1040, y: 330, at: 3.05, out: 6.95 });
+  K.label(ov, { kicker: "Phone 1 \u00b7 borrower", text: "on the line", color: "green", x: 450, y: top, dx: -20, dy: -50, right: true, at: 3.6, out: 6.95 });
+  K.label(ov, { kicker: "Phone 2 \u00b7 guarantor", text: "ringing", color: "rust", x: 980, y: top, dx: 20, dy: -50, at: 3.6, out: 6.95 });
+
+  // ---- fixed type ----
+  var fix = $("fix");
+  K.lt(fix, { kicker: "Live call", line: "Chama Line demo page \u00b7 Twilio Voice SDK", color: "green", at: 1.0, out: 7.2 });
+  K.lt(fix, { kicker: "Second live call", line: "placed by Chama Line through Twilio", color: "rust", at: 7.3, out: 12.62 });
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s01"] = tl;
+})();
+</script>
+</template>

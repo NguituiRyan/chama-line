@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>Chama Line: demo film (animatic v2)</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<script src="assets/kit/kit.js"></script>
+<style>
+/* ---- Chama Line look: "the ledger by daylight" (STORYBOARD section 1) ---- */
+body{margin:0;background:#f5efe3}
+#root{position:relative;width:100%;height:100%;overflow:hidden;background:#f5efe3;color:#1b2a22;font-family:"Inter",sans-serif}
+.cl-paper{position:absolute;left:-96px;top:-54px;width:2112px;height:1188px}
+.cl-layer,.cl-full,.cl-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.cl-pf{font-family:"Playfair Display",serif;font-weight:700;color:#1b2a22;letter-spacing:-0.02em;line-height:1;white-space:nowrap}
+.cl-mono{font-family:"JetBrains Mono",monospace}
+.cl-w{display:inline-block}
+.cl-tag{position:absolute;left:96px;bottom:60px;font:400 18px/1 "Inter",sans-serif;color:#6b6355;letter-spacing:.02em;white-space:nowrap;background:rgba(251,247,238,.82);padding:7px 12px;border-radius:6px}
+/* lower-third (lt-kicker-name, restyled): kicker in the call colour, ink line on a paper tag, drawn baseline */
+.cl-lt{position:absolute;left:150px;bottom:236px}
+.cl-lt-tag{position:relative;background:rgba(251,247,238,.92);border-radius:10px;padding:14px 24px 17px;box-shadow:0 10px 30px rgba(27,42,34,.18)}
+.cl-lt-k{font:700 22px/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;margin-bottom:9px}
+.cl-lt-line{font:400 30px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+.cl-lt-base{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0 0 10px 10px}
+/* chips */
+.cl-chip{position:absolute;font:700 22px/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fbf7ee;padding:12px 20px 11px;border-radius:999px;white-space:nowrap;box-shadow:0 8px 22px rgba(27,42,34,.18)}
+.cl-chip-mono{font:700 24px/1 "JetBrains Mono",monospace;text-transform:none;letter-spacing:0}
+/* tracked labels and callouts */
+.cl-label{position:absolute;width:0;height:0}
+.cl-label-tag{position:absolute;background:rgba(251,247,238,.95);padding:10px 16px 12px;border-radius:8px;white-space:nowrap;box-shadow:0 10px 26px rgba(27,42,34,.2)}
+.cl-label-tag b{display:block;font:700 20px/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.cl-label-tag span{font:400 26px/1.1 "Inter",sans-serif;color:#1b2a22}
+.cl-callout{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.cl-co-tag{position:absolute;background:#fbf7ee;padding:12px 18px 14px;border-radius:8px;white-space:nowrap;box-shadow:0 12px 30px rgba(27,42,34,.22)}
+.cl-co-tag b{display:block;font:700 20px/1 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px}
+.cl-co-tag span{font:400 26px/1.15 "Inter",sans-serif;color:#1b2a22}
+.cl-co-tag b.cl-mono{font:700 22px/1 "JetBrains Mono",monospace;text-transform:none;letter-spacing:0}
+.cl-co-tag span.cl-mono{font:700 24px/1.15 "JetBrains Mono",monospace}
+.cl-lift{position:absolute;border:3px solid;border-radius:18px;box-shadow:0 0 0 3000px rgba(13,22,17,.34),0 18px 40px rgba(27,42,34,.25)}
+/* footage slot plates: plainly labelled placeholders, never an imitation of the page */
+.cl-slot{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#2b3530;overflow:hidden}
+.cl-slot-hatch{position:absolute;left:0;top:0;width:1920px;height:1080px;background:repeating-linear-gradient(135deg,rgba(251,247,238,.05) 0 2px,rgba(0,0,0,0) 2px 26px)}
+.cl-slot-wm{position:absolute;left:0;top:0;width:1920px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.cl-slot-wm-id{font:900 300px/.9 "Playfair Display",serif;color:rgba(251,247,238,.10);letter-spacing:-0.02em;white-space:nowrap}
+.cl-slot-wm-k{font:700 34px/1 "Inter",sans-serif;color:rgba(251,247,238,.42);letter-spacing:.1em;white-space:nowrap}
+.cl-slate{position:absolute;width:800px;background:#fbf7ee;border-radius:16px;padding:26px 32px 22px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.cl-slate-k{font:700 20px/1.2 "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;white-space:nowrap}
+.cl-slate-row{display:flex;align-items:center;gap:26px}
+.cl-slate-id{font:900 96px/.95 "Playfair Display",serif;color:#1b2a22;letter-spacing:-0.02em;white-space:nowrap}
+.cl-slate-d{font:400 26px/1.3 "Inter",sans-serif;color:#1b2a22}
+.cl-slate-n{font:400 20px/1.3 "Inter",sans-serif;color:#6b6355;margin-top:8px}
+.cl-slate-bar{height:4px;background:rgba(27,42,34,.12);border-radius:2px;margin-top:18px;overflow:hidden}
+.cl-slate-fill{height:4px;width:100%}
+.cl-slate-tc{font:400 20px/1 "JetBrains Mono",monospace;color:#6b6355;margin-top:10px;text-align:right}
+/* the 12% corner vignette of the 3D stills, on the placeholder desk and hero layers until the Blender stills carry it */
+.cl-vig{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;background:radial-gradient(ellipse 78% 78% at 50% 48%,rgba(0,0,0,0) 58%,rgba(40,28,14,.15) 100%)}
+/* finish: grain over every frame */
+#finish{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:95;pointer-events:none;overflow:hidden}
+#grain{position:absolute;left:-256px;top:-256px;width:2432px;height:1592px;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E")}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="160.833" data-width="1920" data-height="1080" data-fps="30">
+<!-- Scenes: one sub-composition per part of the render (film/TEAM.md, "Scene and slot list v2"). -->
+<div id="s01" data-composition-id="s01" data-composition-src="compositions/s01.html" data-start="0" data-duration="13" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s02" data-composition-id="s02" data-composition-src="compositions/s02.html" data-start="13" data-duration="20.267" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s03" data-composition-id="s03" data-composition-src="compositions/s03.html" data-start="33.267" data-duration="7.2" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s04" data-composition-id="s04" data-composition-src="compositions/s04.html" data-start="40.467" data-duration="10" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s05" data-composition-id="s05" data-composition-src="compositions/s05.html" data-start="50.467" data-duration="8.033" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s06" data-composition-id="s06" data-composition-src="compositions/s06.html" data-start="58.5" data-duration="22" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s07" data-composition-id="s07" data-composition-src="compositions/s07.html" data-start="80.5" data-duration="9.233" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s08" data-composition-id="s08" data-composition-src="compositions/s08.html" data-start="89.733" data-duration="19.434" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s09" data-composition-id="s09" data-composition-src="compositions/s09.html" data-start="109.167" data-duration="7.966" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<!--S10: the 2D stand-in until the 3D artist's compositions/3d-data-path.html lands; then this host points at it (id 3d-data-path)-->
+<div id="s10" data-composition-id="s10" data-composition-src="compositions/s10.html" data-start="117.133" data-duration="24.467" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:12"></div>
+<!-- S10.5 code card, mine, over the data path (130.4-134.2) -->
+<div id="s10code" data-composition-id="s10code" data-composition-src="compositions/s10code.html" data-start="130.4" data-duration="3.8" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:14"></div>
+<div id="s11" data-composition-id="s11" data-composition-src="compositions/s11.html" data-start="141.6" data-duration="9.233" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s12" data-composition-id="s12" data-composition-src="compositions/s12.html" data-start="150.833" data-duration="10" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<!-- Ledger-line covers (the signature transition) over every scene. -->
+<div id="covers" data-composition-id="covers" data-composition-src="compositions/covers.html" data-start="0" data-duration="160.833" data-track-index="5" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:80"></div>
+<!-- Narration (Kokoro af_heart), placed at the beat starts until the sound designer's mix (film/audio/mix.wav) replaces the joined sound. -->
+<audio id="vo01" src="assets/audio/narration/01-problem.wav" data-start="13" data-duration="19.776" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo02" src="assets/audio/narration/02-pin.wav" data-start="33.267" data-duration="6.677" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo03" src="assets/audio/narration/03-guarantor.wav" data-start="50.467" data-duration="7.531" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo04" src="assets/audio/narration/04-answer.wav" data-start="80.5" data-duration="8.725" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo05" src="assets/audio/narration/05-kiswahili.wav" data-start="89.733" data-duration="6.933" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo06" src="assets/audio/narration/06-barge-in.wav" data-start="109.167" data-duration="2.475" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo07" src="assets/audio/narration/07-architecture.wav" data-start="117.133" data-duration="23.957" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo08" src="assets/audio/narration/08-speed.wav" data-start="141.6" data-duration="8.747" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo09" src="assets/audio/narration/09-close.wav" data-start="150.833" data-duration="6.507" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<div id="finish"><div id="grain" data-layout-ignore></div></div>
+</div>
+<script>
+(function () {
+  var tl = gsap.timeline({ paused: true }), G = document.getElementById("grain");
+  // grain: monochrome, seeded, a new offset every second frame
+  var f = 0, grain = { get f() { return f; }, set f(v) { f = v; var k = Math.floor((v + 0.01) / 2), h = function (n) { var s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return Math.floor((s - Math.floor(s)) * 256); }; G.style.transform = "translate(" + h(k) + "px," + h(k + 9000) + "px)"; } };
+  tl.fromTo(grain, { f: 0 }, { f: 4825, duration: 160.833, ease: "none" }, 0);
+  // 4% over designed frames, 2% over real-UI frames (the footage slots)
+  [[0, .04], [2.6, .02], [13, .04], [29.5, .02], [50.467, .04], [58.5, .02], [86.9, .04], [89.733, .02], [92, .04], [97.167, .02], [109.167, .04], [112.133, .02], [117.133, .04], [150.833, .02], [151.4, .04]].forEach(function (p) { tl.set(G, { opacity: p[1] }, p[0]); });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>

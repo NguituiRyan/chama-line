@@ -1,0 +1,75 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#2b3530}
+#s08-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#s08-strip{position:absolute;left:0;top:560px;width:1920px;height:420px}
+#s08-strip-in{position:absolute;left:0;top:0;width:1920px;height:420px;overflow:hidden;box-shadow:0 -18px 40px rgba(13,22,17,.28),0 18px 40px rgba(13,22,17,.28)}
+#s08-strip .cl-paper{position:absolute;left:-96px;top:-300px}
+#s08-edge1,#s08-edge2{position:absolute;left:0;width:1920px;height:4px;background:#0f5c40}
+#s08-edge1{top:0}#s08-edge2{bottom:0}
+#s08-wordbox{position:absolute;left:0;top:76px;width:1920px;height:150px}
+.s08-word{position:absolute;left:150px;top:0;font-family:"Playfair Display",serif;font-weight:700;font-size:120px;line-height:1.05;color:#1b2a22;white-space:nowrap}
+#s08-arrow{position:absolute;left:154px;top:34px;font:700 26px/1 "Inter",sans-serif;letter-spacing:.08em;color:#6b6355;white-space:nowrap}
+#s08-l1,#s08-l2{position:absolute;left:154px;font:400 30px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s08-l1{top:262px}#s08-l2{top:316px}
+#s08-l1 b,#s08-l2 b{font-weight:700;color:#0f5c40}
+</style>
+<div id="root" data-composition-id="s08" data-start="0" data-duration="19.434" data-width="1920" data-height="1080">
+<!-- S08 Kiswahili (N05 + F7). Take 2 in English; a paper strip where "English" rides a slide left and, at its fastest,
+     "Kiswahili" takes over (text-match-cut, restyled); the sw-KE lines; then the live Kiswahili call (F7). -->
+<div id="s08-cam"></div>
+<div id="s08-fix" class="cl-full"></div>
+<div id="s08-strip"><div id="s08-strip-in"><div id="s08-edge1"></div><div id="s08-edge2"></div>
+  <div id="s08-arrow">LANGUAGE, MID-CALL</div>
+  <div id="s08-wordbox"><div id="s08-wa" class="s08-word">English</div><div id="s08-wb" class="s08-word">Kiswahili</div></div>
+  <div id="s08-l1"><b>Listening:</b> Kiswahili speech recognition (sw-KE)</div>
+  <div id="s08-l2"><b>Speaking:</b> Kiswahili voice (sw-KE)</div>
+</div></div>
+</div>
+<script>
+(function () {
+  var P = "s08", AT = 89.733, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var camEl = $("cam"), fix = $("fix");
+  K.slot(camEl, { slot: "Take 2", kind: "screen", color: "green", from: 89.733, to: 97.167, slateParent: fix, label: [1040, 64], slateTo: 92.0,
+    desc: "Phone 1 connected, in English, before the switch." });
+  var f7 = K.slot(camEl, { slot: "F7", kind: "call", color: "green", from: 97.167, to: 109.167, slateParent: fix, label: [1040, 64],
+    desc: "Live in Kiswahili: \u201cTuongee Kiswahili.\u201d, the reply, \u201cNadaiwa kiasi gani?\u201d, the start of the answer." });
+  gsap.set(f7, { opacity: 0 }); tl.set(f7, { opacity: 1 }, T(97.167));
+  var cam = K.cam(camEl, { s: 1.0, fx: 960, fy: 540 });
+  var lift = K.lift(camEl, { rect: U.phone1, color: "green", at: 89.9 });
+  K.chip(fix, { text: "English", color: "green", x: 150, y: 920, at: 90.1, out: 92.05 });
+  tl.to(cam, { s: 1.08, fx: 700, fy: 560, duration: 2.0, ease: "power1.inOut" }, T(89.9));
+
+  // ---- the strip and the match cut (cubic-bezier(.85,0,.15,1), cut at the midpoint, the fastest moment) ----
+  var strip = $("strip"), inner = $("strip-in");
+  inner.insertBefore(CL.paper(null, { seed: 41, ruled: true, pitch: 96, first: 102 }), inner.firstChild);
+  gsap.set(strip, { clipPath: "inset(50% 0 50% 0)" });
+  tl.to(strip, { clipPath: "inset(0% 0 0% 0)", duration: 0.35, ease: "expo.out" }, T(92.0));
+  function bez(x1, y1, x2, y2) {
+    function cx(t, a, b) { return 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t; }
+    return function (p) { var lo = 0, hi = 1; for (var i = 0; i < 24; i++) { var m = (lo + hi) / 2; if (cx(m, x1, x2) < p) lo = m; else hi = m; } return cx((lo + hi) / 2, y1, y2); };
+  }
+  var ease = bez(0.85, 0, 0.15, 1), IN = 2.0, CUT = 93.4, A = $("wa"), B = $("wb"), box = $("wordbox"), v = 0.0885 * 1920;
+  gsap.set(B, { opacity: 0 });
+  // English enters right of the margin and rides left; Kiswahili lands on the margin, so it reads still after the cut
+  tl.set(box, { x: 2 * v }, T(92.0));
+  tl.fromTo(box, { x: 2 * v }, { x: 0, duration: IN, ease: ease, immediateRender: false }, T(CUT - IN / 2));
+  tl.set(A, { opacity: 0 }, T(CUT)); tl.set(B, { opacity: 1 }, T(CUT));
+  gsap.set($("arrow"), { opacity: 0 });
+  tl.to($("arrow"), { opacity: 1, duration: 0.25 }, T(92.2));
+  K.chip(inner, { text: "switch_language \u2192 sw-KE", mono: true, color: "green", x: 1000, y: 122, at: 94.0 });
+  gsap.set([$("l1"), $("l2")], { opacity: 0, y: 8 });
+  tl.to($("l1"), { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, T(95.04));
+  tl.to($("l2"), { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, T(95.9));
+  tl.to(strip, { opacity: 0, duration: 0.15, ease: "power1.in" }, T(96.95));
+
+  // ---- F7: the live Kiswahili call; small re-frames between lines ----
+  tl.set(cam, { s: 1.0, fx: 960, fy: 540 }, T(97.167));
+  tl.to(cam, { s: 1.1, fx: 640, fy: 560, duration: 0.5, ease: "power2.inOut" }, T(100.6));
+  tl.to(cam, { s: 1.04, fx: 760, fy: 540, duration: 0.5, ease: "power2.inOut" }, T(104.6));
+  K.lt(fix, { kicker: "Live call", line: "demo page \u00b7 Kiswahili with English subtitles", color: "green", at: 97.4, out: 109.0 });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s08"] = tl;
+})();
+</script>
+</template>

@@ -1,0 +1,60 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#2b3530}
+#s07-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#s07-strip{position:absolute;left:0;top:742px;width:1920px;height:338px}
+#s07-strip .cl-paper{position:absolute;left:-96px;top:-54px}
+#s07-strip-in{position:absolute;left:0;top:0;width:1920px;height:338px;overflow:hidden;box-shadow:0 -18px 40px rgba(13,22,17,.28)}
+#s07-edge{position:absolute;left:0;top:0;width:1920px;height:4px;background:#e0a53a}
+#s07-big{position:absolute;left:150px;top:74px;font-size:64px;font-weight:700;white-space:nowrap}
+#s07-small{position:absolute;left:154px;top:170px;font:400 30px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+</style>
+<div id="root" data-composition-id="s07" data-start="0" data-duration="9.233" data-width="1920" data-height="1080">
+<!-- S07 the books (N04 + F6). Phone 1 holds after the reply (same take, muted); the real scroll to the books, a push to
+     the Loans card, the treasurer's approval; then a paper strip carries the one rule that matters. -->
+<div id="s07-cam"></div>
+<div id="s07-fix" class="cl-full"></div>
+<div id="s07-strip"><div id="s07-strip-in"><div id="s07-edge"></div>
+  <div id="s07-big" class="cl-pf"></div>
+  <div id="s07-small">The treasurer approves and pays out.</div>
+</div></div>
+</div>
+<script>
+(function () {
+  var P = "s07", AT = 80.5, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var camEl = $("cam"), fix = $("fix");
+  var tail = K.slot(camEl, { slot: "F5 tail", kind: "screen", color: "green", from: 80.5, to: 83.1, slateParent: fix, label: [1040, 752],
+    desc: "Phone 1 after the reply, same take, footage muted." });
+  var f6 = K.slot(camEl, { slot: "F6", kind: "screen", color: "gold", from: 83.1, to: 86.9, slateParent: fix, label: [1040, 64],
+    desc: "The real scroll to the chama's books: awaiting treasurer, Approve as treasurer, the new status." });
+  gsap.set(f6, { opacity: 0 }); tl.set(f6, { opacity: 1 }, T(83.1));
+  var cam = K.cam(camEl, { s: 1.0, fx: 960, fy: 540 });
+  K.lift(camEl, { rect: U.phone1, color: "green", at: 80.5, out: 83.1 });
+  // the dashed answer line pulses once into phone 1
+  var svg = CL.svgRoot(camEl, K.id("pulse")), a = CL.mid(U.phone2), b = CL.mid(U.phone1), top = U.phone1[1];
+  var d = "M" + a[0] + " " + top + " C " + a[0] + " " + (top - 120) + ", " + b[0] + " " + (top - 120) + ", " + b[0] + " " + top;
+  CL.sv("path", { d: d, fill: "none", stroke: CL.C.rust, "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": "14 12", opacity: 0.85 }, svg);
+  var pts = CL.samplePath(d, 60).pts, dot = CL.sv("circle", { r: 10, fill: CL.C.rust, stroke: CL.C.hi, "stroke-width": 3 }, svg);
+  var ring = CL.sv("circle", { cx: b[0], cy: top, r: 10, fill: "none", stroke: CL.C.rust, "stroke-width": 3, opacity: 0 }, svg);
+  var ps = CL.state({ f: 0 }, function (s) { var q = CL.at(pts, s.f); dot.setAttribute("cx", q[0]); dot.setAttribute("cy", q[1]); });
+  tl.to(ps, { f: 1, duration: 0.7, ease: "power2.inOut" }, T(80.8));
+  tl.fromTo(ring, { attr: { r: 10, opacity: 0.9 } }, { attr: { r: 46, opacity: 0 }, duration: 0.5, ease: "power2.out", immediateRender: false }, T(81.5));
+  tl.to(svg, { opacity: 0, duration: 0.3 }, T(82.6));
+  // the scroll (real footage carries it); then the ui-focus-zoom push onto the Loans card
+  tl.set(cam, { s: 1.0, fx: 960, fy: 540 }, T(83.1));
+  tl.to(cam, { s: 1.35, fx: CL.mid(U.loans)[0], fy: CL.mid(U.loans)[1], duration: 0.6, ease: "power3.out" }, T(83.4));
+  K.callout(camEl, { rect: U.awaiting, color: "gold", kicker: "Loan status", text: "awaiting treasurer", tx: U.awaiting[0] - 40, ty: U.awaiting[1] - 70, side: "left", at: 84.0, out: 86.85 });
+  K.callout(camEl, { rect: U.approve, color: "gold", kicker: "A person", text: "Treasurer approves", tx: U.approve[0] + 40, ty: U.approve[1] + 140, at: 86.0, out: 89.6 });
+  // the paper strip
+  var strip = $("strip"), inner = $("strip-in");
+  inner.insertBefore(CL.paper(null, { seed: 31, ruled: false }), inner.firstChild);
+  gsap.set(strip, { y: 360 });
+  tl.to(strip, { y: 0, duration: 0.35, ease: "expo.out" }, T(86.95));
+  K.words($("big"), "Chama Line never moves money.", [87.40, 87.52, 87.64, 87.80, 87.98], { blur: 5, dur: 0.22 });
+  gsap.set($("small"), { opacity: 0 });
+  tl.to($("small"), { opacity: 1, duration: 0.3, ease: "power2.out" }, T(88.25));
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s07"] = tl;
+})();
+</script>
+</template>

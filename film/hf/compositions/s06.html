@@ -1,0 +1,53 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#2b3530}
+#s06-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+</style>
+<div id="root" data-composition-id="s06" data-start="0" data-duration="22" data-width="1920" data-height="1080">
+<!-- S06 the guarantor's call (F4 + F5, real call audio, no narration). Phone 2's card lifted in rust; the feed names the
+     tools; at 74.5 the dashed rust answer-back runs from phone 2 to phone 1 and the focus racks back to the borrower. -->
+<div id="s06-cam"></div>
+<div id="s06-fix" class="cl-full"></div>
+</div>
+<script>
+(function () {
+  var P = "s06", AT = 58.5, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var camEl = $("cam"), fix = $("fix"), row1 = [1056, 500, 480, 52], row2 = [1056, 566, 480, 52];
+  K.slot(camEl, { slot: "F4", kind: "call", color: "rust", from: 58.5, to: 74.5, slateParent: fix, label: [1040, 752],
+    desc: "The guarantor's call: identity, the demo PIN said aloud, the request read out, and the answer." });
+  var f5 = K.slot(camEl, { slot: "F5", kind: "call", color: "green", from: 74.5, to: 80.5, slateParent: fix, label: [1040, 752],
+    desc: "Back in the borrower's call: Chama Line tells her the guarantor's answer, without being asked." });
+  gsap.set(f5, { opacity: 0 }); tl.set(f5, { opacity: 1 }, T(74.5));
+  var cam = K.cam(camEl, { s: 1.0, fx: 960, fy: 540 });
+  var lift = K.lift(camEl, { rect: U.phone2, color: "rust", at: 58.5 });
+  tl.to(cam, { s: 1.06, fx: 900, fy: 560, duration: 7, ease: "power1.inOut" }, T(63.0));
+  K.lt(fix, { kicker: "Second live call", line: "placed by Chama Line through Twilio", color: "rust", at: 58.7, out: 74.4 });
+  K.callout(camEl, { rect: row1, color: "rust", kicker: "get_loan_request", text: "reads the request", tx: row1[0] + 40, ty: row1[1] + 140, at: 64.0, out: 69.5 });
+  var dec = K.callout(camEl, { rect: row2, color: "rust", kicker: "record_guarantor_decision", text: "decision recorded", tx: row2[0] + 40, ty: row2[1] + 140, at: 73.2, out: 74.4 });
+  // the rust tick beside the decision
+  var ts = CL.svgRoot(dec, K.id("tick"));
+  var tick = CL.sv("path", { d: "M" + (row2[0] + 330) + " " + (row2[1] + 140) + " l14 14 l28 -30", fill: "none", stroke: CL.C.rust, "stroke-width": 6, "stroke-linecap": "round", "stroke-linejoin": "round", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, ts);
+  tl.to(tick, { strokeDashoffset: 0, duration: 0.25, ease: "power2.out" }, T(73.7));
+  // 74.5: the answer comes back: dashed rust line from phone 2 to phone 1, focus racks to phone 1
+  tl.to(cam, { s: 1.0, fx: 960, fy: 540, duration: 0.5, ease: "power2.inOut" }, T(74.5));
+  var svg = CL.svgRoot(camEl, K.id("back"));
+  var a = CL.mid(U.phone2), b = CL.mid(U.phone1), top = U.phone1[1];
+  var d = "M" + a[0] + " " + top + " C " + a[0] + " " + (top - 120) + ", " + b[0] + " " + (top - 120) + ", " + b[0] + " " + top;
+  var mask = CL.sv("mask", { id: K.id("m") }, CL.sv("defs", {}, svg));
+  var mpath = CL.sv("path", { d: d, fill: "none", stroke: "#fff", "stroke-width": 14, pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, mask);
+  CL.sv("path", { d: d, fill: "none", stroke: CL.C.rust, "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": "14 12", mask: "url(#" + K.id("m") + ")" }, svg);
+  var pts = CL.samplePath(d, 60).pts, head = CL.sv("circle", { r: 9, fill: CL.C.rust, stroke: CL.C.hi, "stroke-width": 3, opacity: 0 }, svg);
+  var hs = CL.state({ f: 0 }, function (s) { var q = CL.at(pts, s.f); head.setAttribute("cx", q[0]); head.setAttribute("cy", q[1]); });
+  tl.set(head, { attr: { opacity: 1 } }, T(74.5));
+  tl.to(mpath, { strokeDashoffset: 0, duration: 0.6, ease: "power2.inOut" }, T(74.5));
+  tl.to(hs, { f: 1, duration: 0.6, ease: "power2.inOut" }, T(74.5));
+  tl.set(head, { attr: { opacity: 0 } }, T(75.12));
+  tl.to(svg, { opacity: 0, duration: 0.3 }, T(77.0));
+  K.rack(lift, 74.6, U.phone1, 0.5);
+  tl.to(lift.el, { borderColor: CL.C.green, duration: 0.5, ease: "power1.inOut" }, T(74.6));
+  K.lt(fix, { kicker: "Live call", line: "Same live call, resumed", color: "green", at: 74.7, out: 80.4 });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s06"] = tl;
+})();
+</script>
+</template>

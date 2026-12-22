@@ -1,0 +1,103 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#a8896a}
+#s05-stage .cl-layer{transform-origin:960px 540px}
+#s05-kick{position:absolute;left:150px;top:96px;font-size:64px;white-space:nowrap}
+#s05-kick .cl-w{background:rgba(251,247,238,.9);padding:6px 14px 10px;margin-right:-4px;border-radius:6px}
+#s05-spill{position:absolute;left:1040px;top:260px;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(224,165,58,.55),rgba(224,165,58,0) 70%)}
+</style>
+<div id="root" data-composition-id="s05" data-start="0" data-duration="8.033" data-width="1920" data-height="1080">
+<!-- S05 two calls, one line (N03): Scene B on a 2.5D stage. Match cut in from the real phone 1 card; the rust line
+     branches off the green call line to phone 2, which rings and buzzes; pull back to both phones; phone 2 answers and
+     a 0.5 s push lands on the real phone 2 card's framing (the match cut out). Placeholder art until b-*.png land. -->
+<div id="s05-stage" class="cl-full">
+  <div id="s05-plate" class="cl-layer"></div>
+  <div id="s05-lines" class="cl-layer"></div>
+  <div id="s05-phones" class="cl-layer"><div id="s05-spill"></div></div>
+  <div id="s05-ov" class="cl-layer"></div>
+</div>
+<div id="s05-vig" class="cl-vig"></div>
+<div id="s05-fix" class="cl-full">
+  <div id="s05-kick" class="cl-pf"></div>
+</div>
+<div id="s05-tag" class="cl-tag">Illustration (placeholder layers until the Blender stills)</div>
+</div>
+<script>
+(function () {
+  var P = "s05", AT = 50.467, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var plateL = $("plate"), linesL = $("lines"), phonesL = $("phones"), ovL = $("ov");
+  var B = CL.sceneB(phonesL);
+  plateL.appendChild(B.plate);
+  var spill = $("spill");
+  // ---- lines: green call line drawn, rust branch revealed from the junction ----
+  var svg = CL.svgRoot(linesL, K.id("svg"));
+  CL.sv("path", { d: B.green, fill: "none", stroke: "rgba(27,42,34,.25)", "stroke-width": 9, "stroke-linecap": "round", transform: "translate(6,8)", style: "filter:blur(3px)" }, svg);
+  CL.sv("path", { d: B.green, fill: "none", stroke: CL.C.green, "stroke-width": 7, "stroke-linecap": "round" }, svg);
+  var rustSh = CL.sv("path", { d: B.rust, fill: "none", stroke: "rgba(27,42,34,.25)", "stroke-width": 9, "stroke-linecap": "round", transform: "translate(6,8)", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1, style: "filter:blur(3px)" }, svg);
+  var rust = CL.sv("path", { d: B.rust, fill: "none", stroke: CL.C.rust, "stroke-width": 7, "stroke-linecap": "round", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, svg);
+  CL.sv("circle", { cx: B.anchors.junction[0], cy: B.anchors.junction[1], r: 9, fill: CL.C.green, stroke: CL.C.hi, "stroke-width": 3 }, svg);
+  var gp = CL.samplePath(B.green, 120).pts, rp = CL.samplePath(B.rust, 80).pts;
+  var gold = CL.sv("circle", { r: 10, fill: CL.C.gold, stroke: CL.C.hi, "stroke-width": 3, opacity: 0 }, svg);
+  var head = CL.sv("circle", { r: 11, fill: CL.C.rust, stroke: CL.C.hi, "stroke-width": 3, opacity: 0 }, svg);
+  var dots = CL.state({ g: 0, r: 0 }, function (s) { var a = CL.at(gp, s.g), b = CL.at(rp, s.r); gold.setAttribute("cx", a[0]); gold.setAttribute("cy", a[1]); head.setAttribute("cx", b[0]); head.setAttribute("cy", b[1]); });
+  tl.set(gold, { attr: { opacity: 1 } }, 0.3);
+  tl.to(dots, { g: 1, duration: 2.5, ease: "power1.inOut" }, 0.3);
+  tl.set(gold, { attr: { opacity: 0 } }, 2.82);
+  tl.set(head, { attr: { opacity: 1 } }, 3.3);
+  tl.to([rust, rustSh], { strokeDashoffset: 0, duration: 1.2, ease: "power2.inOut" }, 3.3);
+  tl.to(dots, { r: 1, duration: 1.2, ease: "power2.inOut" }, 3.3);
+  tl.set(head, { attr: { opacity: 0 } }, 4.52);
+
+  // ---- focus: sharp/soft crossfades; ring state ----
+  gsap.set([B.phone2live, B.phone2ring, B.phone2ringsoft, B.phone1soft], { opacity: 0 });
+  gsap.set(spill, { opacity: 0 });
+  tl.to(B.phone1soft, { opacity: 1, duration: 0.5, ease: "power1.inOut" }, 3.8);
+  tl.to(B.phone1, { opacity: 0, duration: 0.5, ease: "power1.inOut" }, 3.8);
+  tl.to(B.phone2live, { opacity: 1, duration: 0.5, ease: "power1.inOut" }, 3.8);
+  tl.to(B.phone2livesoft, { opacity: 0, duration: 0.5, ease: "power1.inOut" }, 3.8);
+  tl.to(B.phone2ring, { opacity: 1, duration: 0.15, ease: "none" }, 4.5);
+  tl.to(spill, { opacity: 0.18, duration: 0.3, ease: "power1.out" }, 4.5);
+  tl.to(B.phone1, { opacity: 1, duration: 0.5, ease: "power1.inOut" }, 5.8);
+  tl.to(B.phone1soft, { opacity: 0, duration: 0.5, ease: "power1.inOut" }, 5.8);
+  // buzz bursts: +-0.8 deg at 18 Hz, seeded keyframes on the phone 2 pieces
+  var R = CL.rng(5), buzzers = [B.phone2live, B.phone2ring];
+  gsap.set(buzzers, { transformOrigin: "50% 50%" });
+  [[4.6, 5.4], [5.8, 6.6]].forEach(function (w) {
+    for (var t = w[0]; t < w[1] - 0.01; t += 1 / 18) tl.set(buzzers, { rotation: (R() * 2 - 1) * 0.8, x: (R() * 2 - 1) * 1.5 }, +t.toFixed(4));
+    tl.set(buzzers, { rotation: 0, x: 0 }, w[1]);
+  });
+  // answer: ring -> live, the buzz stops
+  tl.to(B.phone2ring, { opacity: 0, duration: 0.2, ease: "none" }, 7.5);
+  tl.to(spill, { opacity: 0, duration: 0.2 }, 7.5);
+
+  // ---- the stage camera: real perspective (85 mm), layers at measured depths ----
+  var F = 85 / 36 * 1920, D = { plate: 0.62, lines: 0.618, phones: 0.6 }, D0 = D.phones;
+  function look(u, v, s) { var cz = D0 * (1 - 1 / s); return { cz: cz, cx: (u - 960) * D0 / F, cy: (v - 540) * D0 / F }; }
+  function lay(el, d, c) { var k = d - c.cz; el.style.transform = "translate(" + (-F * c.cx / k).toFixed(2) + "px," + (-F * c.cy / k).toFixed(2) + "px) scale(" + (d / k).toFixed(5) + ")"; }
+  var p1c = B.anchors.phone1c, p2c = B.anchors.phone2c;
+  // match-in: the real phone 1 card ended centred at 1.25x (about 765 px tall); the 3D phone 1 starts at that size and place
+  var start = look(p1c[0], p1c[1], 765 / 360);
+  var cam = CL.state(start, function (c) { lay(plateL, D.plate, c); lay(linesL, D.lines, c); lay(phonesL, D.phones, c); lay(ovL, D.phones, c); });
+  var v1 = look(820, 640, 1.55), v2 = look(1180, 640, 1.45), v3 = look(960, 560, 1.0), v4 = look(p2c[0] + (960 - 863) / (612 / 420), p2c[1] + (540 - 598) / (612 / 420), 612 / 420);
+  tl.to(cam, Object.assign({ duration: 2.8, ease: "power2.inOut" }, v1), 0);
+  tl.to(cam, Object.assign({ duration: 1.5, ease: "power2.inOut" }, v2), 3.2);
+  tl.to(cam, Object.assign({ duration: 0.9, ease: "power2.inOut" }, v3), 5.8);
+  tl.to(cam, Object.assign({ duration: 0.5, ease: "power2.in" }, v4), 7.533);
+
+  // ---- type ----
+  K.label(ovL, { kicker: "Phone 1 \u00b7 borrower", color: "green", x: p1c[0] - 85, y: p1c[1] + 40, dx: -40, dy: 70, right: true, at: 50.8, out: 57.9 });
+  K.label(ovL, { kicker: "Phone 2 \u00b7 guarantor", text: "ringing", color: "rust", x: p2c[0] + 107, y: p2c[1] + 60, dx: 60, dy: 60, at: 55.0, out: 57.95 });
+  var hold = CL.h("div", { id: K.id("hold"), style: "position:absolute;left:" + (B.anchors.phone1[0] - 11) + "px;top:" + (B.anchors.phone1[1] - 46) + "px;width:22px;height:22px;border-radius:50%;background:#e0a53a;border:3px solid #fbf7ee" }, ovL);
+  gsap.set(hold, { opacity: 0, scale: 0.6 });
+  tl.to(hold, { opacity: 1, scale: 1, duration: 0.2, ease: "expo.out" }, T(56.4));
+  K.label(ovL, { kicker: "On the line", color: "gold", x: B.anchors.phone1[0], y: B.anchors.phone1[1] - 35, dx: -60, dy: -90, right: true, at: 56.4, out: 57.95 });
+  var kick = $("kick");
+  var ws = K.words(kick, "Two live calls. One conversation.", [53.8, 53.98, 54.16, 54.5, 54.7], { blur: 6, dur: 0.25 });
+  ws[0].style.color = CL.C.rust;
+  tl.to(kick, { opacity: 0, duration: 0.15 }, T(57.85));
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s05"] = tl;
+})();
+</script>
+</template>

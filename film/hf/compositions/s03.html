@@ -1,0 +1,29 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#2b3530}
+#s03-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+</style>
+<div id="root" data-composition-id="s03" data-start="0" data-duration="7.2" data-width="1920" data-height="1080">
+<!-- S03 from the top (N02) over the silent pre-roll: pick who you are (Wanjiru), back to the stage, push to phone 1 as
+     Call Chama Line is pressed; the lock callout lands on "Nothing about the account is said until the PIN matches". -->
+<div id="s03-cam"></div>
+<div id="s03-fix" class="cl-full"></div>
+</div>
+<script>
+(function () {
+  var P = "s03", AT = 33.267, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var camEl = $("cam"), fix = $("fix");
+  K.slot(camEl, { slot: "Pre-roll", kind: "screen", color: "gold", from: 33.267, to: 40.467, slateParent: fix, label: [1000, 64],
+    desc: "Pick who you are: Wanjiru Kamau picked, then Call Chama Line pressed." });
+  var w = CL.mid(U.wanjiru), cam = K.cam(camEl, { s: 1.25, fx: w[0] + 160, fy: w[1] });
+  K.lift(camEl, { rect: U.wanjiru, color: "gold", at: 33.3, out: 35.1 });
+  K.chip(fix, { text: "From the top", color: "gold", ink: true, x: 150, y: 120, at: 33.4, out: 36.4 });
+  tl.to(cam, { s: 1.0, fx: 960, fy: 600, duration: 0.7, ease: "power2.inOut" }, T(35.1));
+  K.lt(fix, { kicker: "Chama Line demo page", line: "calling from the browser (Twilio Voice SDK)", color: "gold", at: 35.3, out: 40.3 });
+  tl.to(cam, { s: 1.4, fx: 800, fy: 700, duration: 0.8, ease: "power2.inOut" }, T(36.6));
+  K.callout(camEl, { rect: U.keypad1, color: "gold", kicker: "Account tools stay locked", text: "until the PIN matches", tx: U.keypad1[0] + U.keypad1[2] + 70, ty: U.keypad1[1] + 40, at: 37.0, out: 40.3 });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s03"] = tl;
+})();
+</script>
+</template>

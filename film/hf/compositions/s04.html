@@ -1,0 +1,31 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#2b3530}
+#s04-cam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+</style>
+<div id="root" data-composition-id="s04" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+<!-- S04 PIN and loan (F2, real call audio, no narration). Keypad tight at 1.4x, then a cut at a sentence end and a
+     re-centre on phone 1's card at 1.25x: the framing the S05 match cut picks up. Feed-row callouts name the code. -->
+<div id="s04-cam"></div>
+<div id="s04-fix" class="cl-full"></div>
+</div>
+<script>
+(function () {
+  var P = "s04", AT = 40.467, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  var camEl = $("cam"), fix = $("fix"), row1 = [1056, 500, 480, 52], row2 = [1056, 566, 480, 52];
+  K.slot(camEl, { slot: "F2", kind: "call", color: "green", from: 40.467, to: 50.467, slateParent: fix, label: [1040, 752],
+    desc: "Keypad PIN with tones, identity confirmed; then the loan request and the start of the eligibility reply." });
+  var cam = K.cam(camEl, { s: 1.4, fx: 800, fy: 700 });
+  K.lift(camEl, { rect: U.keypad1, color: "green", at: 40.467, out: 44.5 });
+  K.lt(fix, { kicker: "Wanjiru Kamau", line: "PIN on the keypad", color: "green", at: 40.7, out: 44.45 });
+  K.callout(camEl, { rect: row1, color: "green", kicker: "identify_member", text: "PIN checked first, in code", tx: row1[0] + 40, ty: row1[1] + 130, at: 43.5, out: 44.45 });
+  // a cut at a sentence end, then the re-centre on phone 1's card (the S05 match position)
+  tl.set(cam, { s: 1.4, fx: 640, fy: 600 }, T(44.5));
+  tl.to(cam, { s: 1.25, fx: CL.mid(U.phone1)[0] + 0, fy: CL.mid(U.phone1)[1], duration: 0.9, ease: "power2.inOut" }, T(44.55));
+  K.lt(fix, { kicker: "Live call", line: "loan request", color: "green", at: 44.7, out: 50.35 });
+  K.callout(camEl, { rect: row2, color: "green", side: "left", kicker: "check_loan_eligibility", text: "Loan rules: in code, not the prompt", tx: row2[0] - 50, ty: row2[1] + 150, at: 48.0, out: 50.35 });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s04"] = tl;
+})();
+</script>
+</template>

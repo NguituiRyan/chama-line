@@ -1,0 +1,134 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#f5efe3}
+#s02-a,#s02-b,#s02-c,#s02-d{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+#s02-adrift,#s02-bcam,#s02-cplate,#s02-dcam{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#s02-title{position:absolute;left:192px;top:344px;font-size:168px}
+#s02-title span{display:inline-block;white-space:pre}
+#s02-rule{position:absolute;left:192px;top:527px;width:860px;height:3px;background:#0f5c40}
+#s02-sub{position:absolute;left:196px;top:552px;font:400 48px/1.1 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s02-dict{position:absolute;left:196px;top:668px;font:400 30px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s02-dict b{font-weight:700}
+#s02-big{position:absolute;left:150px;top:300px;font-family:"Playfair Display",serif;font-weight:900;font-size:220px;line-height:1;color:#1b2a22;letter-spacing:-0.02em;white-space:nowrap}
+#s02-bigsub{position:absolute;left:156px;top:548px;width:720px;font:400 36px/1.3 "Inter",sans-serif;color:#1b2a22}
+#s02-src{position:absolute;left:156px;top:662px;font:400 22px/1 "Inter",sans-serif;color:#6b6355;white-space:nowrap}
+#s02-kick{position:absolute;left:196px;top:404px;font:700 26px/1 "Inter",sans-serif;letter-spacing:.08em;color:#0f5c40;white-space:nowrap}
+.s02-q{position:absolute;left:192px;font-size:76px;white-space:nowrap}
+.s02-q .cl-w{color:#cfc5b2}
+#s02-under{position:absolute;height:6px;background:#e0a53a;border-radius:3px}
+</style>
+<div id="root" data-composition-id="s02" data-start="0" data-duration="20.267" data-width="1920" data-height="1080">
+<!-- S02 title and problem (N01). a: title on ruled paper. b: the old books (D2 illustration), zoom through the page.
+     c: the ruled ledger card, one ruling per question. d: the real page hero (Take 5 slot). -->
+<div id="s02-a"><div id="s02-adrift"></div>
+  <div id="s02-title" class="cl-pf"></div><div id="s02-rule"></div>
+  <div id="s02-sub"></div>
+  <div id="s02-dict"><b>chama (n.)</b> a savings group: members pool money every month and lend to each other.</div>
+</div>
+<div id="s02-b"><div id="s02-bcam"></div>
+  <div id="s02-btype"><div id="s02-big">About 1 in 3</div>
+  <div id="s02-bigsub">Kenyan adults are in an informal group like a chama</div>
+  <div id="s02-src">Source: FinAccess 2024</div></div>
+  <div id="s02-btag" class="cl-tag">Illustration</div>
+</div>
+<div id="s02-c"><div id="s02-cplate">
+  <div id="s02-kick">EVERY WEEK, THE TREASURER IS ASKED:</div>
+  <div id="s02-q1" class="s02-q cl-pf"></div><div id="s02-q2" class="s02-q cl-pf"></div><div id="s02-q3" class="s02-q cl-pf"></div>
+  <div id="s02-under"></div>
+</div></div>
+<div id="s02-d"><div id="s02-dcam"></div><div id="s02-dfix" class="cl-full"></div></div>
+</div>
+<script>
+(function () {
+  var P = "s02", AT = 13.0, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T, U = CL.UI;
+  // hard cuts between the four parts of the beat
+  gsap.set([$("b"), $("c"), $("d")], { opacity: 0 });
+  tl.set($("a"), { opacity: 0 }, T(18.0)); tl.set($("b"), { opacity: 1 }, T(18.0));
+  tl.set($("b"), { opacity: 0 }, T(22.6)); tl.set($("c"), { opacity: 1 }, T(22.6));
+  tl.set($("c"), { opacity: 0 }, T(29.5)); tl.set($("d"), { opacity: 1 }, T(29.5));
+
+  // ---- a: title (13.0-18.0) ----
+  var drift = $("adrift");
+  CL.paper(drift, { ruled: true, pitch: 96, first: 102, margin: 228, seed: 3 });
+  tl.fromTo(drift, { scale: 1, x: 0 }, { scale: 1.02, x: 8, duration: 5, ease: "none", immediateRender: false }, 0);
+  var title = $("title");
+  "Chama Line".split("").forEach(function (ch, i) {
+    var s = CL.h("span", null, title, ch);
+    gsap.set(s, { opacity: 0, filter: "blur(4px)" });
+    tl.set(s, { opacity: 0.3 }, T(13.08 + i * 0.1));
+    tl.to(s, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power2.out" }, T(13.08 + i * 0.1));
+  });
+  gsap.set($("rule"), { scaleX: 0, transformOrigin: "0 50%" });
+  tl.to($("rule"), { scaleX: 1, duration: 0.3, ease: "power3.inOut" }, T(13.6));
+  K.words($("sub"), "a treasurer you can phone", [14.40, 14.52, 14.86, 15.04, 15.2], { blur: 3, dur: 0.2 });
+  gsap.set($("dict"), { opacity: 0 });
+  tl.to($("dict"), { opacity: 1, duration: 0.35, ease: "power2.out" }, T(16.0));
+
+  // ---- b: the old way (18.0-22.6), D2 stand-in: an exercise-book ledger and a basic phone, defocused ----
+  var bcam = $("bcam"), cv = CL.h("canvas", { cls: "cl-paper" }, bcam);
+  cv.width = 2112; cv.height = 1188;
+  (function draw(g) {
+    var R = CL.rng(19), ox = 96, oy = 54;
+    g.fillStyle = "#a8896a"; g.fillRect(0, 0, 2112, 1188);
+    for (var i = 0; i < 120; i++) { g.strokeStyle = R() > 0.5 ? "rgba(92,64,36,0.16)" : "rgba(240,220,190,0.1)"; g.lineWidth = 1.5; g.beginPath(); var y = R() * 1188; g.moveTo(0, y); g.bezierCurveTo(700, y + (R() - .5) * 60, 1400, y + (R() - .5) * 60, 2112, y + (R() - .5) * 40); g.stroke(); }
+    g.save(); g.filter = "blur(34px)"; g.fillStyle = "rgba(30,20,10,0.45)"; g.fillRect(ox + 150, oy + 120, 1720, 930); g.restore();
+    g.fillStyle = "#f1e9da"; g.fillRect(ox + 110, oy + 80, 870, 940);
+    g.fillStyle = "#f6f0e4"; g.fillRect(ox + 980, oy + 80, 840, 940);
+    g.strokeStyle = "rgba(15,92,64,0.35)"; g.lineWidth = 2;
+    var y0 = 336.4 - 43.636 * 5;
+    for (var yy = y0; yy < 1080; yy += 43.636) { if (yy < 80) continue; g.beginPath(); g.moveTo(ox + 110, oy + yy); g.lineTo(ox + 1820, oy + yy); g.stroke(); }
+    g.strokeStyle = "rgba(184,80,44,0.55)"; [190, 197, 1060, 1067].forEach(function (x) { g.beginPath(); g.moveTo(ox + x, oy + 80); g.lineTo(ox + x, oy + 1020); g.stroke(); });
+    g.strokeStyle = "rgba(27,42,34,0.5)"; g.lineWidth = 2.4; g.lineCap = "round";
+    for (var r = 0; r < 17; r++) { var ly = y0 + 43.636 * (r + 6) - 8; var x = ox + 215, end = ox + 215 + 300 + R() * 420; g.beginPath(); g.moveTo(x, oy + ly); while (x < end) { x += 4 + R() * 8; g.lineTo(x, oy + ly + (R() - .5) * 10); } g.stroke(); g.beginPath(); g.moveTo(ox + 820, oy + ly); g.lineTo(ox + 820 + 60 + R() * 60, oy + ly + (R() - .5) * 6); g.stroke(); }
+    var gut = g.createLinearGradient(ox + 940, 0, ox + 1020, 0); gut.addColorStop(0, "rgba(70,50,30,0)"); gut.addColorStop(.5, "rgba(70,50,30,.25)"); gut.addColorStop(1, "rgba(70,50,30,0)"); g.fillStyle = gut; g.fillRect(ox + 940, oy + 80, 80, 940);
+    g.save(); g.translate(ox + 1700, oy + 930); g.rotate(-0.35); g.fillStyle = "rgba(30,20,10,.35)"; CL.rr(g, -50, -100, 130, 270, 24); g.fill(); g.fillStyle = "#1b2a22"; CL.rr(g, -64, -120, 130, 270, 24); g.fill(); g.fillStyle = "#123d2d"; CL.rr(g, -46, -100, 94, 80, 8); g.fill(); g.fillStyle = "#e9e0cc"; for (var a = 0; a < 4; a++) for (var b = 0; b < 3; b++) { CL.rr(g, -44 + b * 31, -6 + a * 32, 24, 22, 6); g.fill(); } g.restore();
+    g.save(); g.filter = "blur(70px)"; g.fillStyle = "rgba(255,248,232,0.45)"; g.beginPath(); g.moveTo(0, 0); g.lineTo(1300, 0); g.lineTo(600, 1188); g.lineTo(0, 1188); g.closePath(); g.fill(); g.restore();
+  })(cv.getContext("2d"));
+  var soft = CL.h("canvas", { cls: "cl-paper" }, bcam); soft.width = 2112; soft.height = 1188;
+  var sg = soft.getContext("2d"); sg.filter = "blur(3px)"; sg.drawImage(cv, 0, 0); cv.remove();
+  var bc = K.cam(bcam, { s: 1, fx: 960, fy: 540 });
+  tl.to(bc, { s: 1.06, fx: 1010, duration: 4.0, ease: "power1.inOut" }, T(18.0));
+  tl.to(bc, { s: 2.2, fx: 1400, fy: 560, duration: 0.6, ease: "power3.in" }, T(22.0));
+  gsap.set($("big"), { opacity: 0, filter: "blur(8px)" });
+  tl.to($("big"), { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out" }, T(18.31));
+  gsap.set([$("bigsub"), $("src")], { opacity: 0 });
+  tl.to($("bigsub"), { opacity: 1, duration: 0.3, ease: "power2.out" }, T(18.8));
+  tl.to($("src"), { opacity: 1, duration: 0.3, ease: "power2.out" }, T(19.0));
+  tl.to([$("btype"), $("btag")], { opacity: 0, filter: "blur(6px)", duration: 0.15, ease: "power1.in" }, T(21.85));
+
+  // ---- c: the ruled ledger card (22.6-29.5): every question lands on the writing line, the page steps up one ruling ----
+  var plate = $("cplate");
+  plate.insertBefore(CL.paper(null, { ruled: true, pitch: 96, first: 102, margin: 228, seed: 5 }), plate.firstChild);
+  var Q = [["q1", "Did my M-Pesa arrive?", 25.93, 624], ["q2", "How much do I owe?", 27.45, 720], ["q3", "Can I borrow?", 28.67, 816]];
+  gsap.set($("kick"), { opacity: 0 });
+  tl.to($("kick"), { opacity: 1, duration: 0.3, ease: "power2.out" }, T(22.9));
+  Q.forEach(function (q, n) {
+    var el = $(q[0]); el.style.top = (q[3] - 64) + "px";
+    var ws = q[1].split(" "); el.textContent = "";
+    var spans = ws.map(function (w, i) { var s = CL.h("span", { cls: "cl-w" }, el, w); if (i < ws.length - 1) el.appendChild(document.createTextNode(" ")); return s; });
+    gsap.set(spans, { opacity: 0 });
+    tl.to(spans, { opacity: 1, duration: 0.12, ease: "power1.out" }, T(q[2] - 0.12));
+    spans.forEach(function (s, i) { tl.to(s, { color: "#1b2a22", duration: 0.14, ease: "power1.out" }, T(q[2] + i * 0.08)); });
+    if (n > 0) tl.to(plate, { y: -96 * n, duration: 0.4, ease: "power2.inOut" }, T(q[2] - 0.45));
+  });
+  // gold underline under "borrow": a child of the word itself, so no layout measuring is needed
+  var bw = $("q3").querySelectorAll(".cl-w")[2], ul = $("under");
+  bw.style.position = "relative"; bw.appendChild(ul);
+  ul.style.cssText = "position:absolute;left:0.02em;right:0.5em;bottom:-0.1em;height:6px;background:#e0a53a;border-radius:3px";
+  gsap.set(ul, { scaleX: 0, transformOrigin: "0 50%" });
+  tl.to(ul, { scaleX: 1, duration: 0.25, ease: "power3.out" }, T(29.0));
+
+  // ---- d: the real page hero (Take 5), down to the facts row (29.5-33.267) ----
+  var dcam = $("dcam");
+  K.slot(dcam, { slot: "Take 5", kind: "screen", color: "gold", from: 29.5, to: 33.267, slateParent: $("dfix"), label: [1040, 752],
+    desc: "The page hero, scrolling down to the facts row." });
+  var dc = K.cam(dcam, { s: 1.0, fx: 960, fy: 430 });
+  tl.to(dc, { s: 1.22, fx: 820, fy: 660, duration: 3.6, ease: "power1.inOut" }, T(29.6));
+  K.lift(dcam, { rect: U.anyphone, color: "gold", at: 30.9, out: 33.267 });
+  K.lt($("dfix"), { kicker: "On screen", line: "Chama Line demo page", color: "gold", at: 29.8, out: 33.267 });
+
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s02"] = tl;
+})();
+</script>
+</template>

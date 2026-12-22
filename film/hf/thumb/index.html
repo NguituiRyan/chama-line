@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, height=720">
+<title>Chama Line thumbnail</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<!-- assets/kit.js is a copy of ../assets/kit/kit.js (this still is its own small project, so the cloud can render it) -->
+<script src="assets/kit.js"></script>
+<style>
+html,body{margin:0;background:#f5efe3}
+#root{position:relative;width:100%;height:100%;overflow:hidden;background:#a8896a}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#stage .cl-layer,#stage canvas.cl-layer{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#spill{position:absolute;left:1040px;top:260px;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(224,165,58,.5),rgba(224,165,58,0) 70%);opacity:.22}
+#panel{position:absolute;left:0;top:0;width:512px;height:720px;overflow:hidden;box-shadow:18px 0 40px rgba(13,22,17,.30)}
+#panel canvas{position:absolute;left:-60px;top:-30px;width:1408px;height:792px}
+#edge{position:absolute;left:509px;top:0;width:3px;height:720px;background:#0f5c40}
+#kick{position:absolute;left:44px;top:44px;font:700 26px/1 "Inter",sans-serif;letter-spacing:.06em;color:#0f5c40;white-space:nowrap}
+.t{position:absolute;left:40px;font-family:"Playfair Display",serif;font-weight:900;font-size:104px;line-height:1;color:#1b2a22;white-space:nowrap;letter-spacing:-0.015em}
+#t1{top:214px}#t2{top:322px}#t3{top:440px;color:#b8502c;font-style:italic}
+#rule{position:absolute;left:44px;top:566px;width:300px;height:4px;background:#b8502c}
+#tag{position:absolute;right:22px;bottom:16px;font:400 16px/1 "Inter",sans-serif;color:rgba(251,247,238,.85);text-shadow:0 1px 3px rgba(13,22,17,.6)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 62% 52%,rgba(0,0,0,0) 55%,rgba(30,20,10,.28) 100%)}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="thumb" data-start="0" data-duration="1" data-width="1280" data-height="720">
+  <div id="stage"></div>
+  <div id="vig"></div>
+  <div id="panel"></div>
+  <div id="edge"></div>
+  <div id="kick">CHAMA LINE &#183; TWILIO VOICE AI</div>
+  <div id="t1" class="t">Rings your</div>
+  <div id="t2" class="t">guarantor</div>
+  <div id="t3" class="t">mid-call</div>
+  <div id="rule"></div>
+  <div id="tag">illustration</div>
+</div>
+<script>
+(function () {
+  // Scene B at the t = 6.2 s pose: both phones on the ledger, the rust branch drawn, phone 2 ringing (amber), focus on phone 2.
+  var stage = document.getElementById("stage");
+  var B = CL.sceneB(stage);
+  stage.insertBefore(B.plate, stage.firstChild);
+  var svg = CL.svgRoot(null, "th-lines"); stage.insertBefore(svg, B.plate.nextSibling);
+  CL.sv("path", { d: B.green, fill: "none", stroke: CL.C.green, "stroke-width": 7, "stroke-linecap": "round" }, svg);
+  CL.sv("path", { d: B.rust, fill: "none", stroke: CL.C.rust, "stroke-width": 7, "stroke-linecap": "round" }, svg);
+  CL.sv("circle", { cx: B.anchors.junction[0], cy: B.anchors.junction[1], r: 9, fill: CL.C.green, stroke: CL.C.hi, "stroke-width": 3 }, svg);
+  var spill = CL.h("div", { id: "spill" }); stage.insertBefore(spill, B.phone1);
+  [B.phone1, B.phone2live, B.phone2livesoft, B.phone2ringsoft].forEach(function (e) { e.style.opacity = 0; });
+  // phone 1 soft, phone 2 ringing and sharp
+  B.phone1soft.style.opacity = 1; B.phone2ring.style.opacity = 1;
+  // frame: phone 2 at about (1010, 380) of the 1280 x 720 still
+  var s = 0.66, px = 1010 - B.anchors.phone2c[0] * s, py = 380 - B.anchors.phone2c[1] * s;
+  stage.style.transform = "translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px) scale(" + s + ")";
+  CL.paper(document.getElementById("panel"), { seed: 3, ruled: false });
+  var tl = gsap.timeline({ paused: true });
+  tl.set({}, {}, 1);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["thumb"] = tl;
+})();
+</script>
+</body>
+</html>

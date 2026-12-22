@@ -1,0 +1,104 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#f5efe3}
+#s12-stage .cl-layer{transform-origin:960px 540px}
+#s12-fw{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#s12-end{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+#s12-title{position:absolute;left:192px;top:142px;font-family:"Playfair Display",serif;font-weight:700;font-size:140px;line-height:1;color:#1b2a22;white-space:nowrap}
+#s12-rule{position:absolute;left:192px;top:300px;width:820px;height:3px;background:#0f5c40}
+#s12-sub{position:absolute;left:196px;top:330px;font:400 40px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+.s12-row{position:absolute;left:196px;width:1180px;height:44px;display:flex;align-items:baseline;font:400 34px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+.s12-row b{font-weight:700;width:110px}
+.s12-dots{flex:1;margin:0 18px;border-bottom:4px dotted #e0a53a;position:relative;top:-8px}
+.s12-ph{color:#6b6355;font-family:"JetBrains Mono",monospace;font-size:30px;border:2px dashed rgba(107,99,85,.5);border-radius:8px;padding:2px 14px 4px}
+#s12-name{position:absolute;left:196px;top:690px;font:400 28px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s12-credit{position:absolute;left:196px;top:736px;font:400 24px/1.2 "Inter",sans-serif;color:#6b6355;white-space:nowrap}
+#s12-disc{position:absolute;left:196px;top:900px;width:1500px;font:400 20px/1.45 "Inter",sans-serif;color:#6b6355}
+</style>
+<div id="root" data-composition-id="s12" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+<!-- S12 close (N09). The hero hold (Take 5) fills the frame; the stage pulls back out of the laptop's screen to the desk,
+     focus moves to the open book, the stage drifts down and pushes into its blank page, which becomes the end card paper. -->
+<div id="s12-stage" class="cl-full">
+  <div id="s12-back" class="cl-layer"></div>
+  <div id="s12-fw"></div>
+  <div id="s12-lap" class="cl-layer"></div>
+  <div id="s12-glare" class="cl-layer"></div>
+  <div id="s12-front" class="cl-layer"></div>
+</div>
+<div id="s12-vig" class="cl-vig"></div>
+<div id="s12-fix" class="cl-full"></div>
+<div id="s12-tag" class="cl-tag">screen: real recording &#183; desk: 3D (placeholder layers until the Blender stills)</div>
+<div id="s12-end">
+  <div id="s12-title"></div><div id="s12-rule"></div>
+  <div id="s12-sub">A treasurer you can phone. It rings your guarantor mid-call.</div>
+  <div class="s12-row" id="s12-r1" style="top:452px"><b>Demo</b><span class="s12-dots"></span><span class="s12-ph">&#10216;demo URL&#10217;</span></div>
+  <div class="s12-row" id="s12-r2" style="top:518px"><b>Call</b><span class="s12-dots"></span><span class="s12-ph">&#10216;phone number&#10217;</span></div>
+  <div class="s12-row" id="s12-r3" style="top:584px"><b>Code</b><span class="s12-dots"></span><span class="s12-ph">&#10216;repo URL&#10217;</span></div>
+  <div id="s12-name">Ryan Nguitui &#183; Nairobi</div>
+  <div id="s12-credit">Built by Rytrix &#183; rytrix.co.ke</div>
+  <div id="s12-disc">Narration: Kokoro TTS (af_heart), an AI voice. Call audio: real calls through Twilio ConversationRelay and Claude. 3D scenes are illustrations.</div>
+</div>
+</div>
+<script>
+(function () {
+  var P = "s12", AT = 150.833, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T;
+  var tmp = document.createElement("div"), A = CL.sceneA(tmp), H = A.hole, F = CL.F;
+  var back = $("back"), lap = $("lap"), glare = $("glare"), front = $("front"), fw = $("fw");
+  // sharp and soft copies of each layer, crossfaded for the focus move
+  var backSharp = back.appendChild(A.back), backSoft = CL.blurCopy(back, A.back, 7);
+  var lapSharp = lap.appendChild(A.laptop), lapSoft = CL.blurCopy(lap, A.laptop, 6);
+  glare.appendChild(A.glare); glare.style.opacity = 0.3;
+  var frontSoft = CL.blurCopy(front, A.front, 9), frontSharp = front.appendChild(A.front);
+  gsap.set([backSharp, frontSharp, lapSoft, $("vig")], { opacity: 0 });
+  tl.to($("vig"), { opacity: 1, duration: 0.8 }, T(151.6));
+  // the Take 5 hero hold sits behind the screen hole
+  K.slot(fw, { slot: "Take 5", kind: "screen", color: "gold", from: 150.833, to: 155.9, slateParent: $("fix"), label: [1040, 64], slateTo: 151.4,
+    desc: "The page hero, held without a pointer: \u201cCall your chama. Kwa Kiingereza au Kiswahili.\u201d" });
+  var D = { back: 2.4, lap: 0.9, front: 0.55 };
+  var hc = [H[0] + H[2] / 2, H[1] + H[3] / 2], sFill = 1920 / H[2];
+  var fill = { cz: D.lap * (1 - 1 / sFill), cx: (hc[0] - 960) * D.lap / F, cy: (hc[1] - 540) * D.lap / F };
+  function lay(el, d, c) { var k = d - c.cz; el.style.transform = "translate(" + (-F * c.cx / k).toFixed(2) + "px," + (-F * c.cy / k).toFixed(2) + "px) scale(" + (d / k).toFixed(5) + ")"; }
+  var cam = CL.state(Object.assign({}, fill), function (c) {
+    lay(back, D.back, c); lay(lap, D.lap, c); lay(glare, D.lap, c); lay(front, D.front, c);
+    var k = D.lap - c.cz, sL = D.lap / k, tx = -F * c.cx / k, ty = -F * c.cy / k;
+    var S = (H[2] / 1920) * sL, X = 960 + (H[0] - 960) * sL + tx, Y = 540 + (H[1] - 540) * sL + ty;
+    fw.style.transform = "translate(" + X.toFixed(2) + "px," + Y.toFixed(2) + "px) scale(" + S.toFixed(5) + ")";
+  });
+  // 151.4-153.8 pull back to the desk; 153.8 focus to the book; 154.3-155.9 drift down to it; 155.9-156.3 push into the page
+  tl.to(cam, { cz: 0, cx: 0, cy: 0, duration: 2.4, ease: "power2.inOut" }, T(151.4));
+  gsap.set($("tag"), { opacity: 0 });
+  tl.to($("tag"), { opacity: 1, duration: 0.3 }, T(152.2));
+  tl.to($("tag"), { opacity: 0, duration: 0.2 }, T(155.6));
+  tl.to([frontSharp], { opacity: 1, duration: 0.5, ease: "power1.inOut" }, T(153.8));
+  tl.to([lapSoft], { opacity: 1, duration: 0.5, ease: "power1.inOut" }, T(153.8));
+  tl.to(glare, { opacity: 0.12, duration: 0.5 }, T(153.8));
+  var page = [880, 905], pc = { cx: (page[0] - 960) * D.front / F, cy: (page[1] - 540) * D.front / F };
+  tl.to(cam, { cz: 0.12, cx: pc.cx * 0.7, cy: pc.cy * 0.7, duration: 1.6, ease: "power1.inOut" }, T(154.3));
+  tl.to(cam, { cz: D.front * (1 - 1 / 3.6), cx: pc.cx, cy: pc.cy, duration: 0.4, ease: "power3.in" }, T(155.9));
+  // the end card, on the D1 blank paper (cut at 156.3, when the page fills the frame)
+  var end = $("end");
+  end.insertBefore(CL.paper(null, { seed: 71, ruled: false }), end.firstChild);
+  gsap.set(end, { opacity: 0 }); tl.set(end, { opacity: 1 }, T(156.3));
+  var title = $("title");
+  "Chama Line".split("").forEach(function (ch, i) {
+    var s = CL.h("span", { style: "display:inline-block;white-space:pre" }, title, ch);
+    gsap.set(s, { opacity: 0, y: 18 });
+    tl.to(s, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, T(156.35 + i * 0.035));
+  });
+  gsap.set($("rule"), { scaleX: 0, transformOrigin: "0 50%" });
+  tl.to($("rule"), { scaleX: 1, duration: 0.35, ease: "power3.inOut" }, T(156.6));
+  var seq = [["sub", 156.75], ["r1", 157.0], ["r2", 157.25], ["r3", 157.5], ["name", 157.75], ["credit", 157.9], ["disc", 158.05]];
+  seq.forEach(function (q) {
+    var e = $(q[0]); gsap.set(e, { opacity: 0, x: -14 });
+    tl.to(e, { opacity: 1, x: 0, duration: 0.28, ease: "power2.out" }, T(q[1]));
+  });
+  ["r1", "r2", "r3"].forEach(function (r, i) {
+    var dots = $(r).querySelector(".s12-dots");
+    gsap.set(dots, { scaleX: 0, transformOrigin: "0 50%" });
+    tl.to(dots, { scaleX: 1, duration: 0.3, ease: "power2.out" }, T(157.0 + i * 0.25 + 0.05));
+  });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s12"] = tl;
+})();
+</script>
+</template>

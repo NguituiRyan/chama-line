@@ -1,0 +1,78 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden}
+#s10code-k8{position:absolute;left:1020px;top:196px;width:840px;font-family:"Playfair Display",serif;font-weight:700;font-size:40px;line-height:1.1;color:#1b2a22;white-space:nowrap}
+#s10code-k8 .cl-w{background:rgba(251,247,238,.92);padding:4px 8px 8px;margin-right:-6px;border-radius:5px}
+#s10code-card{position:absolute;left:1020px;top:292px;width:840px;height:468px;border-radius:18px;background:#fbf7ee;box-shadow:0 30px 60px rgba(13,22,17,.30),0 6px 14px rgba(13,22,17,.18);overflow:hidden}
+#s10code-head{position:absolute;left:0;top:0;width:840px;height:50px;background:#f2ebdd;border-bottom:2px solid #e3d8c3}
+#s10code-file{position:absolute;left:24px;top:15px;font:700 18px/1 "JetBrains Mono",monospace;color:#1b2a22}
+#s10code-lines{position:absolute;right:24px;top:17px;font:400 15px/1 "Inter",sans-serif;color:#6b6355}
+#s10code-dots{position:absolute;left:760px;top:19px}
+#s10code-body{position:absolute;left:0;top:66px;width:840px}
+.s10code-row{position:relative;height:25px;font:400 15px/25px "JetBrains Mono",monospace;color:#1b2a22;white-space:pre}
+.s10code-n{position:absolute;left:0;width:56px;text-align:right;color:#a89c86}
+.s10code-c{position:absolute;left:78px}
+.s10code-k{color:#0f5c40;font-weight:700}
+.s10code-s{color:#b8502c}
+.s10code-m{color:#6b6355}
+#s10code-hl{position:absolute;left:0;top:0;width:840px;height:25px;background:rgba(224,165,58,.30);border-left:6px solid #e0a53a}
+</style>
+<div id="root" data-composition-id="s10code" data-start="0" data-duration="3.8" data-width="1920" data-height="1080">
+<!-- S10.5 code card over the data path (130.4-134.2): the real eligibility check from src/chama/ledger.ts, lines 370-379,
+     line 372 highlighted (registry code-highlight, restyled to paper and ink). Long lines soft-wrap like an editor. -->
+<div id="s10code-k8"></div>
+<div id="s10code-card">
+  <div id="s10code-head"><div id="s10code-file">src/chama/ledger.ts</div><div id="s10code-lines">lines 370&#8211;379</div></div>
+  <div id="s10code-body"><div id="s10code-hl"></div></div>
+</div>
+</div>
+<script>
+(function () {
+  var P = "s10code", AT = 130.4, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T;
+  // the source lines, verbatim (2-space base indent removed); a "\n" marks an editor soft-wrap
+  var SRC = [
+    [370, "eligibility(memberId: string, amount: number, months: number) {"],
+    [371, "  const savings = this.savings(memberId);"],
+    [372, "  const max = savings * this.rules.maxLoanMultiple;"],
+    [373, "  const reasons: string[] = [];"],
+    [374, "  const existing = this.activeLoan(memberId);"],
+    [375, "  if (existing)\n reasons.push(`already has a loan (${existing.status.replace(/_/g, \" \")})`);"],
+    [376, "  const arrears = this.arrears(memberId);"],
+    [377, "  if (arrears.amount > 0)\n reasons.push(`has arrears of ${arrears.amount} shillings`);"],
+    [378, "  if (!Number.isFinite(amount) || amount < 1000)\n reasons.push(\"minimum loan is 1,000 shillings\");"],
+    [379, "  if (amount > max)\n reasons.push(`maximum is ${this.rules.maxLoanMultiple} times savings`);"],
+  ];
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function paint(s) {
+    // strings first (rust), then keywords (green); simple and enough for ten lines
+    var out = "", re = /(`[^`]*`|"[^"]*")/g, last = 0, m;
+    while ((m = re.exec(s))) { out += kw(esc(s.slice(last, m.index))) + '<span class="s10code-s">' + esc(m[0]) + "</span>"; last = m.index + m[0].length; }
+    return out + kw(esc(s.slice(last)));
+  }
+  function kw(s) { return s.replace(/\b(const|if|this|string|number)\b/g, '<span class="s10code-k">$1</span>'); }
+  var body = $("body"), y = 0, hlY = 0;
+  SRC.forEach(function (r) {
+    var parts = r[1].split("\n");
+    parts.forEach(function (part, i) {
+      var row = CL.h("div", { cls: "s10code-row", style: "position:absolute;left:0;top:" + y + "px;width:840px" }, body);
+      CL.h("span", { cls: "s10code-n" }, row, i === 0 ? String(r[0]) : "");
+      var c = CL.h("span", { cls: "s10code-c" }, row);
+      c.innerHTML = (i > 0 ? '<span class="s10code-m">\u21aa </span>' : "") + paint(i > 0 ? "  " + part.trim() : part);
+      if (r[0] === 372) hlY = y;
+      y += 25;
+    });
+  });
+  var hl = $("hl"); hl.style.top = hlY + "px";
+  var card = $("card");
+  gsap.set(card, { x: 120, opacity: 0 });
+  tl.to(card, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, T(130.55));
+  gsap.set(hl, { scaleX: 0, transformOrigin: "0 50%" });
+  tl.to(hl, { scaleX: 1, duration: 0.35, ease: "power3.inOut" }, T(131.2));
+  var ws = K.words($("k8"), "Money rules: in code, not in the prompt.", [130.42, 130.54, 130.66, 130.78, 130.9, 131.02, 131.14], { blur: 5, dur: 0.22 });
+  ws[2].style.color = CL.C.green; ws[3].style.color = CL.C.green;
+  tl.to([card, $("k8")], { opacity: 0, filter: "blur(6px)", duration: 0.15, ease: "power1.in" }, T(134.05));
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s10code"] = tl;
+})();
+</script>
+</template>

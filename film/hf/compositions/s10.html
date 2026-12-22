@@ -1,0 +1,162 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#f5efe3}
+#s10-bg{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#s10-world{position:absolute;left:0;top:0;width:10px;height:10px}
+#s10-world .w{position:absolute;box-sizing:border-box}
+.s10-slab{border-radius:18px;background:linear-gradient(170deg,#167352,#0f5c40 60%,#0b4a33);box-shadow:0 22px 40px rgba(13,22,17,.26),inset 0 2px 0 rgba(255,255,255,.18)}
+.s10-layer{border-radius:14px;background:#fbf7ee;border:2.5px solid #1b2a22;box-shadow:0 14px 26px rgba(13,22,17,.18);font:600 19px/1.2 "Inter",sans-serif;color:#1b2a22;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px}
+.s10-tile{border-radius:12px;background:#fbf7ee;border:2px solid #0f5c40;box-shadow:0 10px 20px rgba(13,22,17,.16);font:600 22px/1 "Inter",sans-serif;color:#1b2a22;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.s10-phone{border-radius:28px;background:#1b2a22;box-shadow:0 20px 36px rgba(13,22,17,.3)}
+.s10-screen{position:absolute;left:12px;top:22px;right:12px;bottom:22px;border-radius:16px;background:linear-gradient(160deg,#123d2d,#0d2b20)}
+.s10-claude{border-radius:16px;background:#fbf7ee;border:2.5px solid #1b2a22;box-shadow:0 16px 30px rgba(13,22,17,.2);font:700 46px/1 "Playfair Display",serif;color:#1b2a22;display:flex;align-items:center;justify-content:center}
+.s10-tool{border-radius:999px;background:#1b2a22;color:#fbf7ee;font:500 17px/1 "JetBrains Mono",monospace;padding:10px 16px;white-space:nowrap}
+#s10-ov{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.s10-lab{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:rgba(251,247,238,.94);padding:8px 16px 10px;border-radius:8px;box-shadow:0 6px 16px rgba(13,22,17,.14);font:700 34px/1.1 "Playfair Display",serif;color:#1b2a22}
+.s10-lab.m{font:500 22px/1 "JetBrains Mono",monospace;color:#0f5c40}
+.s10-lab.i{font:400 24px/1.1 "Inter",sans-serif}
+.s10-lab.r{color:#b8502c}
+#s10-tag{opacity:1}
+#s10-green{position:absolute;left:0;top:0;width:1920px;height:1080px;background:linear-gradient(160deg,#123d2d,#0d2b20)}
+</style>
+<div id="root" data-composition-id="s10" data-start="0" data-duration="24.467" data-width="1920" data-height="1080">
+<!-- S10 the data path: a flat 2D animatic stand-in for the 3D artist's 3d-data-path, on the same phrase keys and with the
+     same in and out frames (in: full live green; out: paper with the green lane at y 640). Labels track world anchors. -->
+<div id="s10-bg"></div>
+<div id="s10-world"></div>
+<div id="s10-ov"></div>
+<div id="s10-green"></div>
+<div id="s10-tag" class="cl-tag">Diagram: 2D stand-in until the 3D data path lands</div>
+</div>
+<script>
+(function () {
+  var P = "s10", AT = 117.133, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$;
+  // local seconds (0 = 117.133) for this scene's own keys
+  var bg = $("bg"), world = $("world"), ov = $("ov"), LANE = 640;
+  var paper = CL.paper(bg, { seed: 61, ruled: false });
+  function box(x, y, w, h, cls, text) { var e = CL.h("div", { cls: "w " + cls, style: "left:" + (x - w / 2) + "px;top:" + (y - h / 2) + "px;width:" + w + "px;height:" + h + "px" }, world, text); return e; }
+  var svg = CL.sv("svg", { width: 10, height: 10, style: "position:absolute;left:0;top:0;overflow:visible" }, world);
+  // the green lane: one long ledger line the whole path sits on
+  var lane = CL.sv("path", { d: "M -6000 " + LANE + " H 12000", stroke: CL.C.green, "stroke-width": 6, fill: "none" }, svg);
+  // rust lane (server -> outbound slab -> guarantor) and the dashed answer back
+  var rustD = "M 1670 700 C 1900 760, 2000 980, 2240 980 L 2860 980";
+  var rust = CL.sv("path", { d: rustD, stroke: CL.C.rust, "stroke-width": 6, fill: "none", "stroke-linecap": "round", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, svg);
+  var ansD = "M 2860 960 L 2240 960 C 2000 960, 1900 740, 1670 680 L 1330 " + (LANE - 18) + " L 260 " + (LANE - 18);
+  var mask = CL.sv("mask", { id: K.id("am") }, CL.sv("defs", {}, svg));
+  var am = CL.sv("path", { d: ansD, stroke: "#fff", "stroke-width": 16, fill: "none", pathLength: 1, "stroke-dasharray": "1 1", "stroke-dashoffset": 1 }, mask);
+  var ans = CL.sv("path", { d: ansD, stroke: CL.C.rust, "stroke-width": 5, fill: "none", "stroke-dasharray": "14 12", mask: "url(#" + K.id("am") + ")" }, svg);
+  var goldLine = CL.sv("path", { d: "M 1500 250 V 498", stroke: CL.C.gold, "stroke-width": 4, fill: "none", "stroke-dasharray": "2 10", "stroke-linecap": "round", opacity: 0 }, svg);
+  var pulse = CL.sv("circle", { cx: 850, cy: LANE, r: 13, fill: CL.C.gold, stroke: CL.C.hi, "stroke-width": 4, opacity: 0 }, svg);
+  var toks = [0, 1, 2, 3, 4].map(function () { return CL.sv("circle", { cx: 1500, cy: 250, r: 8, fill: CL.C.gold, opacity: 0 }, svg); });
+
+  // stations
+  var phone1 = box(200, LANE, 150, 270, "s10-phone"); CL.h("div", { cls: "s10-screen" }, phone1);
+  var relay = box(700, LANE, 300, 140, "s10-slab");
+  var tiles = [["speech to text", 560, 0.0], ["text to speech", 840, 1.2], ["interruptions", 560, 2.3], ["keypad", 840, 3.0]].map(function (t, i) {
+    var e = box(t[1] - 0, i < 2 ? 470 : 380, 250, 66, "s10-tile", t[0]); e.dataset.at = t[2]; return e;
+  });
+  var layers = [["Relay session", -96], ["Tools, locked until the PIN matches", 0], ["Ledger: money rules in code", 96]].map(function (l) { return box(1500, LANE + l[1], 380, 84, "s10-layer", l[0]); });
+  var claude = box(1500, 200, 280, 104, "s10-claude", "Claude");
+  var tools = ["identify_member", "get_statement", "check_loan_eligibility", "request_loan", "record_guarantor_decision"].map(function (n, i) {
+    var e = CL.h("div", { cls: "w s10-tool", style: "left:" + (1060 + (i % 3) * 310) + "px;top:" + (i < 3 ? 330 : 386) + "px" }, world, n);
+    if (i >= 3) e.style.left = (1215 + (i - 3) * 290) + "px";
+    return e;
+  });
+  // F9 inset: a placeholder card, tracked beside the server
+  var f9 = CL.h("div", { cls: "w", style: "left:1760px;top:460px;width:480px;height:270px;border-radius:16px;background:#2b3530;box-shadow:0 20px 40px rgba(13,22,17,.3);overflow:hidden" }, world);
+  CL.h("div", { style: "position:absolute;left:0;right:0;top:92px;text-align:center;font:900 64px/1 'Playfair Display',serif;color:rgba(251,247,238,.16)" }, f9, "F9");
+  CL.h("div", { style: "position:absolute;left:24px;right:24px;top:180px;text-align:center;font:700 15px/1.3 'Inter',sans-serif;letter-spacing:.06em;color:rgba(251,247,238,.8)" }, f9, "REAL SCREEN RECORDING \u00b7 F9 \u00b7 recorded after go-live");
+  var outb = box(2240, 980, 280, 120, "s10-slab");
+  var phone2 = box(2930, 980, 150, 270, "s10-phone"); CL.h("div", { cls: "s10-screen" }, phone2);
+
+  // labels in frame space, tracked to world anchors
+  var labs = [];
+  function lab(text, wx, wy, cls, at, out) {
+    var e = CL.h("div", { cls: "s10-lab" + (cls ? " " + cls : "") }, ov, text);
+    labs.push({ e: e, x: wx, y: wy });
+    gsap.set(e, { opacity: 0 });
+    tl.to(e, { opacity: 1, duration: 0.22, ease: "power2.out" }, at);
+    if (out != null) tl.to(e, { opacity: 0, duration: 0.15, ease: "power1.in" }, out - 0.15);
+    return e;
+  }
+  // the camera: world point (fx, fy) lands on frame (960, 540) at scale s; stroke widths stay constant on screen
+  var cam = CL.state({ s: 16, fx: 200, fy: LANE }, function (c) {
+    world.style.transform = "translate(" + (960 - c.fx * c.s).toFixed(2) + "px," + (540 - c.fy * c.s).toFixed(2) + "px) scale(" + c.s.toFixed(5) + ")";
+    var k = 1 / c.s;
+    lane.setAttribute("stroke-width", (6 * k).toFixed(3));
+    rust.setAttribute("stroke-width", (6 * k).toFixed(3));
+    ans.setAttribute("stroke-width", (5 * k).toFixed(3));
+    labs.forEach(function (l) { l.e.style.left = (960 + (l.x - c.fx) * c.s).toFixed(1) + "px"; l.e.style.top = (540 + (l.y - c.fy) * c.s).toFixed(1) + "px"; });
+    paper.style.transform = "translate(" + (-(c.fx - 1200) * 0.06).toFixed(1) + "px," + (-(c.fy - 640) * 0.06).toFixed(1) + "px)";
+  });
+  // lane at frame y 640 means fy = LANE - 100 / s; keep that wherever the lane is the subject
+  function on(s, fx) { return { s: s, fx: fx, fy: LANE - 100 / s }; }
+
+  // S10.1 0.0: out of the green screen; the screen becomes the caller's phone; dwell on the relay
+  var green = $("green");
+  tl.to(green, { opacity: 0, duration: 0.45, ease: "power1.out" }, 0.15);
+  tl.to(cam, Object.assign({ duration: 1.9, ease: "expo.out" }, on(1.05, 520)), 0);
+  lab("Twilio ConversationRelay", 700, 560, "", 0.767, 7.2);
+  lab("caller", 200, 495, "i", 0.6, 7.0);
+  // S10.2 2.867: tiles flip up from the slab, one per phrase
+  tl.to(cam, Object.assign({ duration: 1.2, ease: "power2.inOut" }, { s: 1.12, fx: 700, fy: 520 }), 2.5);
+  tiles.forEach(function (e) {
+    gsap.set(e, { opacity: 0, rotationX: -88, transformPerspective: 700, transformOrigin: "50% 100%" });
+    tl.to(e, { opacity: 1, rotationX: 0, duration: 0.45, ease: "back.out(1.6)" }, 2.867 + +e.dataset.at);
+  });
+  tl.to(tiles, { opacity: 0, duration: 0.25, ease: "power1.in" }, 7.0);
+  // S10.3 7.167: a pulse travels the lane to the server; the camera travels with it
+  tl.set(pulse, { attr: { opacity: 1 } }, 7.167);
+  tl.fromTo(pulse, { attr: { cx: 850 } }, { attr: { cx: 1310 }, duration: 0.9, ease: "power2.inOut", immediateRender: false }, 7.167);
+  tl.set(pulse, { attr: { opacity: 0 } }, 8.07);
+  tl.to(cam, Object.assign({ duration: 0.9, ease: "power2.inOut" }, on(1.0, 1250)), 7.167);
+  lab("WebSocket /relay", 1080, 610, "m", 7.3, 9.6);
+  lab("Chama Line server", 1500, 492, "", 7.9, 13.2);
+  // S10.4 9.767: the camera rises; Claude; tool chips rise; gold tokens stream back; the F9 inset floats in
+  tl.to(cam, { s: 0.78, fx: 1640, fy: 440, duration: 1.0, ease: "power2.inOut" }, 9.767);
+  gsap.set(claude, { opacity: 0, y: 30 });
+  tl.to(claude, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 10.0);
+  tools.forEach(function (e, i) {
+    gsap.set(e, { opacity: 0, y: 120 });
+    tl.to(e, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 10.3 + i * 0.16);
+  });
+  tl.set(goldLine, { attr: { opacity: 1 } }, 10.4);
+  var tk = CL.state({ t: 0 }, function (s) { toks.forEach(function (c, i) { var f = (s.t * 0.9 + i / 5) % 1; c.setAttribute("cy", (250 + f * 248).toFixed(1)); c.setAttribute("opacity", s.t > 0 && s.t < 3.4 ? (Math.sin(f * Math.PI)).toFixed(2) : 0); }); });
+  tl.fromTo(tk, { t: 0 }, { t: 3.4, duration: 3.4, ease: "none", immediateRender: false }, 10.4);
+  tl.set(goldLine, { attr: { opacity: 0 } }, 13.267);
+  gsap.set(f9, { opacity: 0, scale: 0.6, transformOrigin: "0% 50%" });
+  tl.to(f9, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 9.9);
+  tl.to(f9, { opacity: 0, duration: 0.2 }, 13.267);
+  lab("Live call feed (from the call above)", 2000, 452, "i", 10.2, 13.267);
+  tl.to(tools, { opacity: 0, duration: 0.2 }, 13.267);
+  tl.to(claude, { opacity: 0.25, duration: 0.3 }, 13.267);
+  // S10.5 13.267: the server explodes into its three layers, the ledger lights gold; server kept in the left half
+  tl.to(cam, { s: 0.95, fx: 1963, fy: 600, duration: 0.8, ease: "power2.inOut" }, 13.267);
+  tl.to(layers[0], { y: -70, duration: 0.6, ease: "power3.out" }, 13.35);
+  tl.to(layers[2], { y: 70, duration: 0.6, ease: "power3.out" }, 13.35);
+  tl.to(layers[2], { backgroundColor: "#f6deb0", borderColor: "#e0a53a", duration: 0.4 }, 13.75);
+  // S10.6 17.067: layers collapse; the rust lane grows to the outbound slab, then to the guarantor's phone
+  tl.to([layers[0], layers[2]], { y: 0, duration: 0.45, ease: "power2.inOut" }, 17.067);
+  tl.to(layers[2], { backgroundColor: "#fbf7ee", borderColor: "#1b2a22", duration: 0.3 }, 17.067);
+  tl.to(claude, { opacity: 1, duration: 0.3 }, 17.067);
+  tl.to(rust, { strokeDashoffset: 0, duration: 2.6, ease: "power1.inOut" }, 17.3);
+  tl.to(cam, { s: 0.82, fx: 2400, fy: 860, duration: 3.2, ease: "power2.inOut" }, 17.1);
+  gsap.set([outb, phone2], { opacity: 0, scale: 0.8 });
+  tl.to(outb, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.4)" }, 18.0);
+  tl.to(phone2, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.4)" }, 19.4);
+  lab("For a loan: a second call", 1960, 790, "r", 17.4, 20.6);
+  lab("calls.create \u2192 second ConversationRelay session", 2240, 905, "m", 18.2, 20.6);
+  lab("guarantor", 2930, 835, "i", 19.6, 20.6);
+  // S10.7 20.667: the dashed answer runs back into the borrower's lane; crane up to the whole path; hold; dive into the lane
+  tl.to(am, { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut" }, 20.667);
+  lab("the answer goes into the borrower's live call", 1000, 598, "i", 21.0, 23.35);
+  tl.to(cam, Object.assign({ duration: 1.4, ease: "power2.inOut" }, on(0.5, 1500)), 21.5);
+  var dive = [phone1, relay, claude, outb, phone2, f9].concat(layers);
+  tl.to(cam, Object.assign({ duration: 0.5, ease: "power3.in" }, on(3.2, 1090)), 23.35);
+  tl.to(dive.concat([rust, ans]), { opacity: 0, duration: 0.4, ease: "power2.in" }, 23.4);
+  tl.to($("tag"), { opacity: 0, duration: 0.2 }, 23.2);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s10"] = tl;
+})();
+</script>
+</template>

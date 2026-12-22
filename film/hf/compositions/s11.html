@@ -1,0 +1,93 @@
+<template>
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#f5efe3}
+#s11-axis{position:absolute;left:0;top:637px;width:1920px;height:6px;background:#0f5c40}
+#s11-bar{position:absolute;left:210px;top:572px;width:615px;height:62px;border-radius:0 10px 10px 0;background:linear-gradient(180deg,#ecb85a,#e0a53a 55%,#c98d27);box-shadow:0 10px 22px rgba(160,110,30,.25)}
+.s11-tick{position:absolute;top:648px;width:2px;height:14px;background:#1b2a22}
+.s11-tl{position:absolute;top:670px;transform:translateX(-50%);font:400 22px/1 "Inter",sans-serif;color:#6b6355;white-space:nowrap}
+.s11-mark{position:absolute;top:540px;width:3px;height:97px;background:#1b2a22}
+.s11-ml{position:absolute;top:506px;transform:translateX(-50%);font:600 22px/1 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s11-kick{position:absolute;left:210px;top:140px;font:700 26px/1 "Inter",sans-serif;letter-spacing:.08em;color:#0f5c40;white-space:nowrap}
+#s11-npm{position:absolute;left:600px;top:141px;font:500 22px/1 "JetBrains Mono",monospace;color:#6b6355;white-space:nowrap}
+#s11-num{position:absolute;left:198px;top:196px;font-family:"Playfair Display",serif;font-weight:900;font-size:160px;line-height:1;color:#1b2a22;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+#s11-num small{font-size:72px;font-weight:700;margin-left:14px}
+#s11-l1{position:absolute;left:210px;top:740px;font:400 30px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s11-l2{position:absolute;left:210px;top:792px;font:400 24px/1.2 "Inter",sans-serif;color:#6b6355;white-space:nowrap}
+#s11-l3{position:absolute;left:210px;top:836px;font:600 24px/1.2 "Inter",sans-serif;color:#1b2a22;white-space:nowrap}
+#s11-quote{position:absolute;left:210px;top:236px;width:1220px;height:250px;border-radius:18px;background:#fbf7ee;box-shadow:0 26px 50px rgba(13,22,17,.22),0 5px 12px rgba(13,22,17,.14);border-left:8px solid #0f5c40}
+#s11-q{position:absolute;left:52px;top:52px;font-family:"Playfair Display",serif;font-weight:700;font-size:64px;line-height:1.05;color:#1b2a22;white-space:nowrap}
+#s11-qs{position:absolute;left:56px;top:158px;font:400 28px/1.2 "Inter",sans-serif;color:#6b6355;white-space:nowrap}
+#s11-lead{position:absolute;left:210px;top:486px;width:3px;height:86px;background:#0f5c40;transform-origin:50% 0}
+</style>
+<div id="root" data-composition-id="s11" data-start="0" data-duration="9.233" data-width="1920" data-height="1080">
+<!-- S11 speed (N08). The green lane from S10 becomes the axis; a gold bar fills to 815 ms on a 0-2 s scale (count-up,
+     restyled), with the p90 and slowest ticks and the honest scope lines; then the quote card at the bar's start. -->
+<div id="s11-paper" class="cl-full"></div>
+<div id="s11-kick">IN OUR LOCAL TESTS</div>
+<div id="s11-npm">npm run smoke &#183; npm run mixing</div>
+<div id="s11-numwrap"><div id="s11-num">0<small>ms</small></div></div>
+<div id="s11-bar"></div>
+<div id="s11-axis"></div>
+<div id="s11-scale"></div>
+<div id="s11-marks"></div>
+<div id="s11-lines">
+  <div id="s11-l1">median, from the caller's words reaching our server to the first words leaving it</div>
+  <div id="s11-l2">p90 1.1 s &#183; slowest 1.6 s &#183; 33 turns in 3 runs &#183; Claude Opus 5.5, low effort &#183; 22 Dec 2026</div>
+  <div id="s11-l3">Server only: phone speech recognition and the voice add to this.</div>
+</div>
+<div id="s11-lead"></div>
+<div id="s11-quote"><div id="s11-q">&#8220;Asante, let me check that.&#8221;</div><div id="s11-qs">said before any lookup, the PIN check included</div></div>
+</div>
+<script>
+(function () {
+  var P = "s11", AT = 141.6, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T;
+  CL.paper($("paper"), { seed: 61, ruled: false });
+  var X0 = 210, PX = 750; // 0-2 s over 1500 px
+  // the lane becomes the axis
+  var axis = $("axis");
+  tl.fromTo(axis, { clipPath: "inset(0 0px 0 0px)" }, { clipPath: "inset(0 210px 0 210px)", duration: 0.55, ease: "power2.inOut", immediateRender: false }, T(141.75));
+  var scale = $("scale");
+  [0, 0.5, 1, 1.5, 2].forEach(function (s, i) {
+    var x = X0 + s * PX;
+    var t = CL.h("div", { cls: "s11-tick", style: "left:" + (x - 1) + "px" }, scale);
+    var l = CL.h("div", { cls: "s11-tl", style: "left:" + x + "px" }, scale, (s === 0 ? "0" : String(s)) + " s");
+    gsap.set([t, l], { opacity: 0 });
+    tl.to([t, l], { opacity: 1, duration: 0.2 }, T(142.2 + i * 0.06));
+  });
+  gsap.set([$("kick"), $("npm")], { opacity: 0 });
+  tl.to($("kick"), { opacity: 1, duration: 0.25 }, T(141.7));
+  tl.to($("npm"), { opacity: 1, duration: 0.25 }, T(142.0));
+  // count-up and bar, 143.0 -> 144.4 (sine.inOut), landing pulse 1.07
+  var bar = $("bar"), num = $("num");
+  bar.style.width = (815 / 1000 * PX) + "px";
+  gsap.set(bar, { scaleX: 0, transformOrigin: "0 50%" });
+  tl.to(bar, { scaleX: 1, duration: 1.4, ease: "sine.inOut" }, T(143.0));
+  var cu = CL.state({ v: 0 }, function (s) { num.firstChild.nodeValue = String(Math.round(s.v)); });
+  gsap.set(num, { opacity: 0, transformOrigin: "0% 70%" });
+  tl.to(num, { opacity: 1, duration: 0.2 }, T(142.9));
+  tl.to(cu, { v: 815, duration: 1.4, ease: "sine.inOut" }, T(143.0));
+  tl.to(num, { scale: 1.07, duration: 0.12, ease: "power2.out" }, T(144.4));
+  tl.to(num, { scale: 1, duration: 0.3, ease: "power2.inOut" }, T(144.52));
+  // p90 and slowest
+  var marks = $("marks");
+  [[1.1, "p90 1.1 s", 144.6], [1.6, "slowest 1.6 s", 144.8]].forEach(function (m) {
+    var x = X0 + m[0] * PX, k = CL.h("div", { cls: "s11-mark", style: "left:" + (x - 1.5) + "px" }, marks), l = CL.h("div", { cls: "s11-ml", style: "left:" + x + "px" }, marks, m[1]);
+    gsap.set(k, { scaleY: 0, transformOrigin: "50% 100%" }); gsap.set(l, { opacity: 0 });
+    tl.to(k, { scaleY: 1, duration: 0.25, ease: "power3.out" }, T(m[2]));
+    tl.to(l, { opacity: 1, duration: 0.2 }, T(m[2] + 0.1));
+  });
+  gsap.set([$("l1"), $("l2"), $("l3")], { opacity: 0, y: 8 });
+  tl.to($("l1"), { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, T(144.7));
+  tl.to($("l2"), { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, T(145.2));
+  tl.to($("l3"), { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, T(145.7));
+  // 147.2: the quote card rises at the bar's start; the number steps back
+  var q = $("quote"), lead = $("lead");
+  tl.to([num, $("kick"), $("npm")], { opacity: 0, filter: "blur(6px)", duration: 0.18, ease: "power1.in" }, T(147.05));
+  gsap.set(q, { opacity: 0, y: 40 }); gsap.set(lead, { scaleY: 0 });
+  tl.to(q, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, T(147.2));
+  tl.to(lead, { scaleY: 1, duration: 0.25, ease: "power2.out" }, T(147.45));
+  window.__timelines = window.__timelines || {};
+  window.__timelines["s11"] = tl;
+})();
+</script>
+</template>
