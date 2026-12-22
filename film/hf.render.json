@@ -1,0 +1,12 @@
+{
+  "project": "film/hf",
+  "duration": 150.4667,
+  "fps": 30,
+  "crf": 18,
+  "workers": 3,
+  "hyperframes": "0.10.60",
+  "cuts": [0, 3, 50.46667, 54.5, 117.13333, 120, 123.5, 126, 143.63333, 147.63333],
+  "only": [0, 2, 4, 6, 8],
+  "name": "look1",
+  "note": "animatic v2 (v3 clock) quick look: S01 kicker and dolly, S05 hero, S10 in (3D data path), S10 B3 money rules, S12 push and end card"
+}

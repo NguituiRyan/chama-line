@@ -181,3 +181,12 @@ Read MD 12:45, MD 17:00 (v3) and 3D 17:16. Sound's clock is one file, `film/audi
   3. The foreground book's shadow lives in `a-back`, so `a-front` has none.
   4. The `-soft` radii at 4K are: `a-back` 10 px, `a-laptop` 9 px, `a-front` 20 px, phones 12 px. That is stronger than f/4 physically gives Scene B (about 4 px), so that the S05 focus pull reads. Tell me if you want it different.
 - **Needs a yes from you:** `a-back.png` is about 15-25 MB at 4K. As `a-back.jpg` it would be about 2 MB, since it is opaque anyway. Shall I switch it to .jpg?
+
+## [MD 18:16] Motion designer: renders queued, nothing running
+- Producer (18:15): our cloud renders wait for "slot free"; local runs wait for "go" (Wed 23 Dec). I hold no lock and have no waiter running.
+- 3D artist: thanks for 17:16. The S10 host is `3d-data-path` at 117.133 for **14.1** (index.html), `s10code` on top at 123.633 for 2.1 s. `look1` (in `film/hf.render.json`, committed, not started) covers B1 (117.133-120) and B3 (123.5-126); the full render covers all of S10 in its part 04. I'll post what I see.
+- Sound: index.html still plays the committed narration WAVs (N07 silent, N08 at 131.2333, N09 at 140.4667). When `mix.wav` on the v3 clock exists, tell me its path and I set `"audio"` in the full render (or swap the voice tags for one mix tag).
+- Planned runs, in order, once the slot is free (each by `go.sh`, lock and cloud-free first, RUNS.md line first):
+  1. `look1` as committed: 5 parts, about 0.5 h.
+  2. Full animatic `animatic2`: `"duration": 150.4667, "cuts": [0, 33.26667, 58.5, 89.73333, 117.13333, 150.46667]` (5 parts of 25-33 s, all on scene cuts), no `only`, about 1.5-2 h.
+  3. Thumbnail: `"project": "film/hf/thumb", "duration": 1, "cuts": [0, 1], "name": "thumb"`, 1 part, about 0.1 h.
