@@ -1,0 +1,3 @@
+three.js 0.181.2 (build/three.module.js, build/three.core.js) from the npm package "three"
+https://www.npmjs.com/package/three/v/0.181.2 , tarball sha512 k/CjiZ80bYss6Qs7/ex1TBlPD11whT9oKfT8oTGiHa34W4JRd1NiH/Tr1DbHWQ2/vMUypxksLnF2CfmlmM5XFQ==
+Licence: MIT (LICENSE in this folder). Vendored 22 Dec 2026 so renders never fetch it.

@@ -1,0 +1,604 @@
+<template>
+<!--
+  Scene C: the three.js data path (S10.1-S10.7, narration N07). 3D artist's file.
+  Local t = film - 117.133, 0 .. 24.467. Every visible state is a pure function of t:
+  no clocks, no Math.random (seeded PRNG for the paper), canvases drawn once at setup.
+  Driver: a paused GSAP timeline registered as window.__timelines["3d-data-path"] tweens a
+  setter 0 -> 24.467 (the same pattern as the grain in index.html); without GSAP it falls
+  back to hf-seek (global time minus the summed data-start of the hosts).
+  three.js 0.181.2 (MIT) is vendored at ../assets/3d/three/ (LICENSE beside it).
+  Labels are DOM, placed every frame by projecting 3D anchors with the same camera.
+  Tone: NoToneMapping with lights calibrated so a lit top face reads at its palette colour
+  (paper ~ #f5efe3, shade ~0.75); see TONE below. The plan said ACES; ACES shifts the palette.
+-->
+<style>
+#root{position:absolute;inset:0;overflow:hidden;background:#123d2d}
+#dp-gl{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block}
+#dp-labels{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.dp-lab{position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;opacity:0;will-change:transform,opacity}
+.dp-st{font:700 40px/1 "Playfair Display",serif;color:#1b2a22;letter-spacing:-0.01em}
+.dp-kick{font:700 52px/1.05 "Playfair Display",serif;color:#1b2a22;letter-spacing:-0.02em}
+.dp-fin{font:700 30px/1 "Playfair Display",serif;letter-spacing:-0.01em}
+.dp-ink{color:#1b2a22}
+.dp-on{color:#fbf7ee}
+.dp-tile{font:500 28px/1 "Inter",sans-serif;color:#1b2a22}
+.dp-tag{background:rgba(251,247,238,.92);border-radius:10px;padding:10px 16px 11px;box-shadow:0 6px 18px rgba(27,42,34,.10);color:#1b2a22}
+.dp-mono{font:700 26px/1 "JetBrains Mono",monospace;color:#1b2a22}
+.dp-lay{font:400 26px/1.1 "Inter",sans-serif}
+.dp-lay b{font-weight:700}
+.dp-cc{font:400 26px/1.1 "Inter",sans-serif}
+.dp-cc code{font:700 24px/1 "JetBrains Mono",monospace;color:#b8502c}
+.dp-chip{font:700 24px/1 "JetBrains Mono",monospace;color:#fbf7ee;background:#1b2a22;padding:12px 20px 11px;border-radius:999px;box-shadow:0 8px 22px rgba(27,42,34,.18)}
+.dp-feedlab{font:400 26px/1.1 "Inter",sans-serif}
+#dp-f9{position:absolute;left:0;top:0;width:440px;height:248px;box-sizing:border-box;visibility:hidden;opacity:0;background:#1b2a22;border:2px solid rgba(251,247,238,.22);border-radius:14px;box-shadow:0 14px 36px rgba(27,42,34,.28);display:flex;align-items:center;justify-content:center;padding:28px 34px;text-align:center;color:#fbf7ee;font:600 24px/1.35 "Inter",sans-serif;will-change:transform,opacity}
+#dp-out{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#f5efe3;visibility:hidden}
+#dp-out-line{position:absolute;left:0;top:637px;width:1920px;height:6px;background:#0f5c40}
+</style>
+<script type="importmap">{"imports":{"three":"../assets/3d/three/three.module.js"}}</script>
+<div id="root" data-composition-id="3d-data-path" data-start="0" data-duration="24.467" data-width="1920" data-height="1080">
+  <canvas id="dp-gl" width="1920" height="1080"></canvas>
+  <div id="dp-labels">
+    <!-- S10.1 / S10.2: the relay and its four tiles -->
+    <div id="dp-l-relay" class="dp-lab dp-st">Twilio ConversationRelay</div>
+    <div id="dp-l-t0" class="dp-lab dp-tile">speech to text</div>
+    <div id="dp-l-t1" class="dp-lab dp-tile">text to speech</div>
+    <div id="dp-l-t2" class="dp-lab dp-tile">interruptions</div>
+    <div id="dp-l-t3" class="dp-lab dp-tile">keypad</div>
+    <!-- S10.3 -->
+    <div id="dp-l-ws" class="dp-lab dp-tag dp-mono">WebSocket /relay</div>
+    <div id="dp-l-srv" class="dp-lab dp-st">Chama Line server</div>
+    <!-- S10.4 -->
+    <div id="dp-l-claude" class="dp-lab dp-st">Claude</div>
+    <div id="dp-c0" class="dp-lab dp-chip">identify_member</div>
+    <div id="dp-c1" class="dp-lab dp-chip">get_statement</div>
+    <div id="dp-c2" class="dp-lab dp-chip">check_loan_eligibility</div>
+    <div id="dp-c3" class="dp-lab dp-chip">request_loan</div>
+    <div id="dp-c4" class="dp-lab dp-chip">record_guarantor_decision</div>
+    <div id="dp-l-f9" class="dp-lab dp-tag dp-feedlab">Live call feed (from the call above)</div>
+    <div id="dp-f9">REAL SCREEN RECORDING · F9 · recorded after go-live</div>
+    <!-- S10.5: the server's three layers (the K8 line itself is on the motion designer's code card) -->
+    <div id="dp-l-lay2" class="dp-lab dp-tag dp-lay"><b>Relay session</b></div>
+    <div id="dp-l-lay1" class="dp-lab dp-tag dp-lay"><b>Tools</b>, locked until the PIN matches</div>
+    <div id="dp-l-lay0" class="dp-lab dp-tag dp-lay"><b>Ledger</b>: money rules in code</div>
+    <!-- S10.6 -->
+    <div id="dp-k-loan" class="dp-lab dp-kick">For a loan: a second call</div>
+    <div id="dp-l-out" class="dp-lab dp-st">Twilio outbound call</div>
+    <div id="dp-l-cc" class="dp-lab dp-tag dp-cc"><code>calls.create</code> → second ConversationRelay session</div>
+    <!-- S10.7 -->
+    <div id="dp-k-ans" class="dp-lab dp-kick">the answer goes into the borrower's live call</div>
+    <!-- top-down: the layout of docs/architecture.png -->
+    <div id="dp-f-bor" class="dp-lab dp-fin dp-ink">Borrower</div>
+    <div id="dp-f-rel" class="dp-lab dp-fin dp-on">Twilio ConversationRelay</div>
+    <div id="dp-f-srv" class="dp-lab dp-fin dp-ink">Chama Line server</div>
+    <div id="dp-f-cla" class="dp-lab dp-fin dp-on">Claude</div>
+    <div id="dp-f-out" class="dp-lab dp-fin dp-on">Twilio outbound call</div>
+    <div id="dp-f-gua" class="dp-lab dp-fin dp-ink">Guarantor</div>
+  </div>
+  <!-- out-frame hand-off: paper + the green lane line, y 637-643 (centre 640), 6 px, #0f5c40 -->
+  <div id="dp-out"><div id="dp-out-line"></div></div>
+</div>
+<script>
+(function () {
+  var ID = "3d-data-path", DUR = 24.467;
+  var S = (window.__dp3d = window.__dp3d || { t: 0, render: null });
+  if (!S.ready) S.ready = new Promise(function (res) { S.resolve = res; });
+  window.__hf = window.__hf || {};
+  window.__hf.buildReady = window.__hf.buildReady || {};
+  window.__hf.buildReady[ID] = S.ready;
+  if (window.gsap) {
+    var tl = gsap.timeline({ paused: true });
+    var drv = { get t() { return S.t; }, set t(v) { S.t = v; if (S.render) S.render(v); } };
+    tl.fromTo(drv, { t: 0 }, { t: DUR, duration: DUR, ease: "none", lazy: false }, 0);
+    window.__timelines = window.__timelines || {};
+    window.__timelines[ID] = tl;
+    S.driver = "gsap";
+  } else {
+    S.driver = "hf-seek";
+  }
+})();
+</script>
+<script type="module">
+const S = window.__dp3d;
+const DUR = 24.467;
+let THREE;
+try { THREE = await import("three"); }
+catch (e) { THREE = await import(new URL("assets/3d/three/three.module.js", document.baseURI).href); }
+
+// ---------------------------------------------------------------- helpers
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const lerp = (a, b, e) => a + (b - a) * e;
+const frac = (x) => x - Math.floor(x);
+const E = {
+  p2io: (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2),
+  p2o: (x) => 1 - (1 - x) * (1 - x),
+  p3o: (x) => 1 - Math.pow(1 - x, 3),
+  p3i: (x) => x * x * x,
+  backO: (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+};
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+const PAL = {
+  paper: 0xf5efe3, hi: 0xfbf7ee, ink: 0x1b2a22, green: 0x0f5c40, gold: 0xe0a53a, rust: 0xb8502c,
+  muted: 0x6b6355, liveA: 0x123d2d, liveB: 0x0d2b20, ringA: 0x6b4708, ringB: 0x3f2a05, graphite: 0x2b3530,
+  wave: 0x8fe0b7, key: 0xe9e1cf, idle: 0x1d2622,
+};
+
+// ---------------------------------------------------------------- world layout (units; 1 u ~ 133 px of docs/architecture.png)
+// x right, z = screen-down in the top-down view, y up. The green lane runs along z = -1.43.
+const LANE_Z = -1.43, OUT_Z = 0.645;
+const BOR = { x: -4.63, z: -1.43 };                       // borrower: basic keypad phone, lying flat
+const REL = { x: -1.84, z: -1.43, w: 2.63, d: 1.26, h: 0.12 };   // Twilio ConversationRelay (green)
+const SRV = { x: 1.835, z: -0.43, w: 2.67, d: 3.26 };     // Chama Line server, three layers
+const CLA = { x: 4.765, z: -1.33, w: 1.77, d: 1.25, h: 0.15 };   // Claude (ink)
+const OUT = { x: -1.84, z: OUT_Z, w: 2.63, d: 1.11, h: 0.12 };   // Twilio outbound call (rust)
+const GUA = { x: -4.64, z: 0.70 };                         // guarantor: smartphone
+const LAYER_H = 0.12, LAYER_OFF = [0, 0.7, 1.4];          // ledger, tools, relay session
+
+// ---------------------------------------------------------------- renderer
+const canvas = document.getElementById("dp-gl");
+const labelsRoot = document.getElementById("dp-labels");
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+} catch (e) { renderer = null; }
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PAL.paper);
+const camera = new THREE.PerspectiveCamera(35, 1920 / 1080, 0.01, 100);
+
+if (renderer) {
+  renderer.setPixelRatio(1);
+  renderer.setSize(1920, 1080, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // TONE: none, with calibrated lights (see header). For the plan's ACES instead:
+  // renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 3.0;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+}
+
+// light: soft daylight from upper-left / back-left; lit top face ~1.0 x albedo, shade ~0.75
+const hemi = new THREE.HemisphereLight(0xfbf7ee, 0xd9cdb5, 2.4);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+sun.position.set(-5.5, 9.0, -4.9);
+sun.target.position.set(0, 0, -0.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 0.5, far: 40 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+const std = (hex, o) => new THREE.MeshStandardMaterial(Object.assign({ color: hex, roughness: 0.74, metalness: 0 }, o || {}));
+const basic = (hex, o) => new THREE.MeshBasicMaterial(Object.assign({ color: hex, toneMapped: false }, o || {}));
+
+// rounded slab: rounded-rect Shape extruded with a small bevel; base at y = 0, top at y = h
+function slabGeo(w, d, h, r, b) {
+  b = b === undefined ? Math.min(0.02, h * 0.25) : b;
+  const W = w - 2 * b, D = d - 2 * b, R = Math.max(0.005, Math.min(r - b, W / 2, D / 2));
+  const s = new THREE.Shape(), x0 = -W / 2, y0 = -D / 2;
+  s.moveTo(x0 + R, y0);
+  s.lineTo(x0 + W - R, y0); s.quadraticCurveTo(x0 + W, y0, x0 + W, y0 + R);
+  s.lineTo(x0 + W, y0 + D - R); s.quadraticCurveTo(x0 + W, y0 + D, x0 + W - R, y0 + D);
+  s.lineTo(x0 + R, y0 + D); s.quadraticCurveTo(x0, y0 + D, x0, y0 + D - R);
+  s.lineTo(x0, y0 + R); s.quadraticCurveTo(x0, y0, x0 + R, y0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, h - 2 * b), bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 6 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, b, 0);
+  return g;
+}
+function mesh(geo, mat, cast, receive) { const m = new THREE.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = receive !== false; return m; }
+
+// ---------------------------------------------------------------- paper ground (ruled, drawn once)
+function paperTile() {
+  const N = 512, c = document.createElement("canvas"); c.width = N; c.height = N;
+  const g = c.getContext("2d"), R = rng(20261222);
+  g.fillStyle = "#f5efe3"; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 1400; i++) {            // fibres: short, faint, seeded
+    const x = R() * N, y = R() * N, a = R() * Math.PI, l = 3 + R() * 9;
+    g.strokeStyle = R() < 0.55 ? "rgba(107,99,85,0.045)" : "rgba(251,247,238,0.55)";
+    g.lineWidth = 0.6 + R() * 0.8;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.fillStyle = "rgba(107,99,85,0.20)";      // ruling every 0.5 u (rows 64/192/320/448 of a 2 u tile)
+  for (const y of [64, 192, 320, 448]) g.fillRect(0, y - 1, N, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(60, 60);
+  if (renderer) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+{
+  const floorGeo = new THREE.PlaneGeometry(120, 120);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floor = mesh(floorGeo, std(PAL.paper, { map: paperTile(), roughness: 0.92 }), false, true);
+  floor.material.color.set(0xffffff);         // the map carries the paper colour
+  floor.position.set(0, 0, 0.32);             // puts a ruling line exactly on z = -1.43 (the lane)
+  scene.add(floor);
+  for (const mx of [-5.86, -5.80]) {          // exercise-book double margin, rust
+    const mg = new THREE.PlaneGeometry(0.012, 120); mg.rotateX(-Math.PI / 2);
+    const m = mesh(mg, std(0xd8a083, { roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false, true);
+    m.position.set(mx, 0.0006, 0.32); scene.add(m);
+  }
+}
+
+// ---------------------------------------------------------------- borrower: basic keypad phone (screen = the live call, #123d2d)
+function borrowerScreen() {
+  const c = document.createElement("canvas"); c.width = 280; c.height = 300;
+  const g = c.getContext("2d");
+  g.fillStyle = "#123d2d"; g.fillRect(0, 0, 280, 300);
+  // live-call glyph lower-left and voice bars lower-right; the frame-0 window (x 156-225, y 81-119) stays plain green
+  g.strokeStyle = g.fillStyle = "#8fe0b7"; g.lineCap = "round"; g.lineWidth = 7;
+  g.beginPath(); g.arc(58, 236, 9, 0, Math.PI * 2); g.fill();
+  for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(58, 236, 9 + k * 15, -Math.PI * 0.4, Math.PI * 0.4); g.stroke(); }
+  const H = [20, 38, 28, 50, 24];
+  for (let k = 0; k < 5; k++) g.fillRect(160 + k * 20, 250 - H[k] / 2, 10, H[k]);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const borrower = new THREE.Group();
+{
+  borrower.position.set(BOR.x, 0, BOR.z);
+  borrower.add(mesh(slabGeo(0.36, 0.84, 0.07, 0.06), std(PAL.ink, { roughness: 0.55 }), true, true));
+  const sg = new THREE.PlaneGeometry(0.28, 0.30); sg.rotateX(-Math.PI / 2);
+  const scr = new THREE.Mesh(sg, basic(0xffffff, { map: borrowerScreen() }));
+  scr.position.set(0, 0.0715, -0.22); borrower.add(scr);
+  const keyGeo = new THREE.BoxGeometry(0.075, 0.014, 0.05); keyGeo.translate(0, 0.007, 0);
+  const keys = new THREE.InstancedMesh(keyGeo, std(PAL.key, { roughness: 0.6 }), 12);
+  const m4 = new THREE.Matrix4();
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { m4.makeTranslation((c - 1) * 0.095, 0.07, 0.05 + r * 0.075); keys.setMatrixAt(r * 3 + c, m4); }
+  keys.castShadow = true; keys.receiveShadow = true; borrower.add(keys);
+  const nav = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 24), std(PAL.key, { roughness: 0.6 }), true, true);
+  nav.position.set(0, 0.076, -0.025); borrower.add(nav);
+  scene.add(borrower);
+}
+// frame 0 looks straight down at this point of the screen from 0.06 u: pure live-screen green
+const PHONE_EYE = new THREE.Vector3(BOR.x + 0.05, 0.0715, BOR.z - 0.27);
+
+// ---------------------------------------------------------------- stations
+const relay = mesh(slabGeo(REL.w, REL.d, REL.h, 0.1), std(PAL.green, { roughness: 0.68 }), true, true);
+relay.position.set(REL.x, 0, REL.z); scene.add(relay);
+
+const claude = mesh(slabGeo(CLA.w, CLA.d, CLA.h, 0.1), std(PAL.ink, { roughness: 0.6 }), true, true);
+claude.position.set(CLA.x, 0, CLA.z); scene.add(claude);
+
+const outbound = mesh(slabGeo(OUT.w, OUT.d, OUT.h, 0.1), std(PAL.rust, { roughness: 0.68 }), true, true);
+outbound.position.set(OUT.x, 0, OUT.z); outbound.visible = false; scene.add(outbound);
+
+// server: three paper layers, each on a thin ink rim (0 ledger, 1 tools, 2 relay session)
+const layers = [], ledgerMat = std(PAL.paper, { roughness: 0.8 });
+const cPaper = new THREE.Color(PAL.paper), cGold = new THREE.Color(PAL.gold);
+for (let i = 0; i < 3; i++) {
+  const L = new THREE.Group();
+  L.position.set(SRV.x, i * LAYER_H, SRV.z);
+  const rim = mesh(slabGeo(SRV.w, SRV.d, 0.022, 0.12, 0.006), std(PAL.ink, { roughness: 0.6 }), true, true);
+  const top = mesh(slabGeo(SRV.w - 0.04, SRV.d - 0.04, 0.098, 0.1, 0.018), i === 0 ? ledgerMat : std(PAL.paper, { roughness: 0.8 }), true, true);
+  top.position.y = 0.022;
+  L.add(rim, top); scene.add(L); layers.push(L);
+}
+
+// capability tiles: paper cards hinged on the relay's front half, flip up one per phrase
+const TILE_T = [2.867, 4.067, 5.167, 5.867], tiles = [];
+const tileGeo = slabGeo(0.55, 0.34, 0.016, 0.03, 0.004); tileGeo.translate(0, 0, -0.17);
+for (let i = 0; i < 4; i++) {
+  const hinge = new THREE.Group();
+  hinge.position.set(REL.x + (i - 1.5) * 0.63, REL.h, REL.z + 0.30);
+  const card = mesh(tileGeo, std(PAL.hi, { roughness: 0.85 }), true, true);
+  hinge.add(card); hinge.visible = false; scene.add(hinge);
+  tiles.push(hinge);
+}
+
+// guarantor: graphite smartphone; screen idle -> ringing amber -> live green
+const guarantor = new THREE.Group();
+const guaScreenMat = basic(PAL.idle);
+{
+  guarantor.position.set(GUA.x, 0, GUA.z);
+  guarantor.add(mesh(slabGeo(0.42, 0.86, 0.05, 0.07), std(PAL.graphite, { roughness: 0.5 }), true, true));
+  const sg = new THREE.PlaneGeometry(0.37, 0.78); sg.rotateX(-Math.PI / 2);
+  const scr = new THREE.Mesh(sg, guaScreenMat); scr.position.y = 0.0515; guarantor.add(scr);
+  scene.add(guarantor);
+}
+const ripples = [];
+for (let i = 0; i < 2; i++) {
+  const rg = new THREE.RingGeometry(0.52, 0.545, 64); rg.rotateX(-Math.PI / 2);
+  const r = new THREE.Mesh(rg, basic(PAL.gold, { transparent: true, opacity: 0, depthWrite: false }));
+  r.position.set(GUA.x, 0.004, GUA.z); r.visible = false; scene.add(r); ripples.push(r);
+}
+
+// ---------------------------------------------------------------- lanes (tubes on the paper, r = 0.015)
+const LR = 0.015;
+function straightLane(x0, x1, z, color) {
+  const grp = new THREE.Group();
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(LR, LR, Math.abs(x1 - x0), 14, 1), std(color, { roughness: 0.55 }));
+  cyl.rotation.z = Math.PI / 2;
+  cyl.receiveShadow = true;
+  grp.add(cyl);
+  grp.position.set((x0 + x1) / 2, LR, z);
+  scene.add(grp);
+  return grp;
+}
+const greenLane = straightLane(BOR.x + 0.23, SRV.x - SRV.w / 2 + 0.05, LANE_Z, PAL.green);
+const inkLane = straightLane(SRV.x + SRV.w / 2 - 0.05, CLA.x - CLA.w / 2 + 0.05, LANE_Z, PAL.ink);
+// rust lane: grows from the server's front-left towards the guarantor (group anchored at the server end)
+const RUST_X0 = SRV.x - SRV.w / 2 + 0.04, RUST_X1 = GUA.x + 0.21;
+const rustLane = new THREE.Group();
+{
+  const len = RUST_X0 - RUST_X1;
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(LR, LR, len, 14, 1), std(PAL.rust, { roughness: 0.55 }));
+  cyl.rotation.z = Math.PI / 2; cyl.position.x = -len / 2; cyl.receiveShadow = true;
+  rustLane.add(cyl); rustLane.position.set(RUST_X0, LR, OUT_Z); rustLane.visible = false;
+  scene.add(rustLane);
+}
+const GREEN_X0 = BOR.x + 0.23, GREEN_X1 = SRV.x - SRV.w / 2 + 0.05;
+
+// dashed rust answer: guarantor -> along the front -> through the server -> into the borrower's lane
+const answerCurve = new THREE.CatmullRomCurve3([
+  [-4.38, 0.98], [-3.7, 1.40], [-1.84, 1.46], [-0.15, 1.42], [0.78, 0.95], [0.95, 0.0], [0.78, -1.05], [0.32, -1.36], [-0.35, -1.37],
+].map((p) => new THREE.Vector3(p[0], 0.013, p[1])), false, "centripetal");
+const ANS_LEN = answerCurve.getLength(), DASH_SP = 0.13, DASH_N = Math.ceil(ANS_LEN / DASH_SP) + 2;
+const dashMat = std(PAL.rust, { roughness: 0.6, transparent: true, opacity: 1 });
+const dashGeo = new THREE.BoxGeometry(0.085, 0.01, 0.026);
+const dashes = new THREE.InstancedMesh(dashGeo, dashMat, DASH_N);
+dashes.visible = false; dashes.receiveShadow = true; scene.add(dashes);
+
+// pulses (deterministic: position = f(frac(t * rate + i / n)))
+const sphere = new THREE.SphereGeometry(1, 20, 14);
+const greenPulses = [], goldPulses = [];
+for (let i = 0; i < 7; i++) { const p = new THREE.Mesh(sphere, basic(PAL.wave)); p.visible = false; scene.add(p); greenPulses.push(p); }
+for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(sphere, basic(PAL.gold)); p.visible = false; scene.add(p); goldPulses.push(p); }
+const bigPulse = new THREE.Mesh(sphere, basic(0xbff0d6)); bigPulse.visible = false; scene.add(bigPulse);
+const answerPulse = new THREE.Mesh(sphere, basic(0xe07a4f)); answerPulse.visible = false; scene.add(answerPulse);
+
+// ---------------------------------------------------------------- camera: poses {t: target, d: distance, az, el} in degrees
+const D2R = Math.PI / 180, TANH = Math.tan(17.5 * D2R);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const kOf = (d) => 1080 / (2 * d * TANH);                 // px per unit on the focal plane
+const rightOf = (az) => V(Math.cos(az * D2R), 0, -Math.sin(az * D2R));
+const upOf = (az, el) => V(-Math.sin(el * D2R) * Math.sin(az * D2R), Math.cos(el * D2R), -Math.sin(el * D2R) * Math.cos(az * D2R));
+// a pose whose camera puts world point p at screen (sx, sy)
+function frameAt(p, sx, sy, d, az, el) {
+  const k = kOf(d), t = V(p[0], p[1], p[2]);
+  t.addScaledVector(rightOf(az), -(sx - 960) / k).addScaledVector(upOf(az, el), -(540 - sy) / k);
+  return { t, d, az, el };
+}
+function mixPose(a, b, eT, eD, eA, eE) {
+  if (eD === undefined) eD = eT; if (eA === undefined) eA = eT; if (eE === undefined) eE = eA;
+  return { t: a.t.clone().lerp(b.t, eT), d: a.d * Math.pow(b.d / a.d, eD), az: lerp(a.az, b.az, eA), el: lerp(a.el, b.el, eE) };
+}
+const P_PHONE = { t: PHONE_EYE.clone(), d: 0.06, az: 0, el: 90 };
+const dwRelay = (t) => { const u = seg(t, 1.1, 7.167); return frameAt([REL.x, REL.h, REL.z], 960, 610, 3.6 - 0.25 * u, -9 + 18 * u, 34); };
+const dwSrvA = (t) => { const u = seg(t, 8.067, 9.767); return frameAt([0.75, 0.15, -1.0], 960, 600, 5.0, -14 + 5 * u, 30); };
+const dwS4 = (t) => { const u = seg(t, 10.767, 13.267); return frameAt([SRV.x, 0.36, SRV.z], 860, 600, 8.3 - 0.3 * u, -4 + 2 * u, 38); };
+const dwS5 = (t) => { const u = seg(t, 14.2, 17.067); return frameAt([SRV.x, 0.85, SRV.z], 560, 492, 8.0 - 0.35 * u, -14 + 2 * u, 24); };
+const S6A = frameAt([-0.6, 0.1, OUT_Z], 960, 620, 5.0, -6, 30);
+const dwS6 = (t) => { const u = seg(t, 19.9, 20.667); return frameAt([-3.3, 0.05, OUT_Z], 900, 600, 5.2 - 0.12 * u, -2 + 1 * u, 32); };
+const dwS7 = (t) => { const u = seg(t, 21.7, 22.367); return frameAt([0.06, 0, -0.2], 960, 560, 10.8 - 0.2 * u, 0, 46); };
+// top-down hold: docs/architecture.png's layout at 1.2x (content 93% of the width, top row at y ~ 312)
+const TOP = { t: V(0.06, 0, 0.0), d: 10.73, az: 0, el: 90 };
+const DIVE = { a: 24.167, b: 24.433, d1: 0.27, x1: -0.01 };  // dive finishes on the last frame (24.433)
+
+function camPose(t) {
+  if (t < 1.1) {                                        // pull out of the caller's screen
+    const B = dwRelay(1.1);
+    return mixPose(P_PHONE, B, E.p2io(seg(t, 0.05, 1.1)), E.p2o(seg(t, 0, 1.1)), E.p2io(seg(t, 0.08, 1.1)));
+  }
+  if (t < 7.167) return dwRelay(t);
+  if (t < 8.067) return mixPose(dwRelay(7.167), dwSrvA(8.067), E.p2io(seg(t, 7.167, 8.067)));
+  if (t < 9.767) return dwSrvA(t);
+  if (t < 10.767) return mixPose(dwSrvA(9.767), dwS4(10.767), E.p2io(seg(t, 9.767, 10.767)));
+  if (t < 13.267) return dwS4(t);
+  if (t < 14.2) return mixPose(dwS4(13.267), dwS5(14.2), E.p2io(seg(t, 13.267, 14.2)));
+  if (t < 17.067) return dwS5(t);
+  if (t < 17.9) return mixPose(dwS5(17.067), S6A, E.p2io(seg(t, 17.067, 17.9)));
+  if (t < 19.9) return mixPose(S6A, dwS6(19.9), E.p2io(seg(t, 17.9, 19.9)));
+  if (t < 20.667) return dwS6(t);
+  if (t < 21.7) return mixPose(dwS6(20.667), dwS7(21.7), E.p2io(seg(t, 20.667, 21.7)));
+  if (t < 22.367) return dwS7(t);
+  if (t < 23.767) return mixPose(dwS7(22.367), TOP, E.p2io(seg(t, 22.367, 23.767)));   // crane 1.4 s
+  if (t < DIVE.a) return TOP;                                                          // hold 0.4 s
+  // dive: distance plunges (power3.in); the lane slides to y = 640 early (power3.out)
+  const u = seg(t, DIVE.a, DIVE.b), eD = E.p3i(u), eY = E.p3o(u);
+  const d = TOP.d * Math.pow(DIVE.d1 / TOP.d, eD), k = kOf(d);
+  const yLane = lerp(540 + (LANE_Z - TOP.t.z) * kOf(TOP.d), 640, eY);
+  return { t: V(lerp(TOP.t.x, DIVE.x1, eY), 0, LANE_Z - (yLane - 540) / k), d, az: 0, el: 90 };
+}
+function applyPose(p) {
+  const az = p.az * D2R, el = p.el * D2R;
+  camera.position.set(p.t.x + p.d * Math.cos(el) * Math.sin(az), p.t.y + p.d * Math.sin(el), p.t.z + p.d * Math.cos(el) * Math.cos(az));
+  camera.up.copy(upOf(p.az, p.el));
+  camera.lookAt(p.t);
+  camera.near = Math.max(0.004, p.d * 0.08);
+  camera.far = p.d + 90;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
+
+// ---------------------------------------------------------------- scene state as a function of t
+const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpT = new THREE.Vector3();
+const Y_AXIS = V(0, 1, 0);
+const cIdle = new THREE.Color(PAL.idle), cRingA = new THREE.Color(PAL.ringA), cRingB = new THREE.Color(PAL.ringB), cLive = new THREE.Color(PAL.liveA);
+const explode = (t) => E.p2io(seg(t, 13.4, 14.2)) * (1 - E.p2io(seg(t, 17.067, 17.6)));
+const layerBase = (i, t) => i * LAYER_H + LAYER_OFF[i] * explode(t);
+
+function setPulse(m, x, y, z, s) { if (s <= 0.0005) { m.visible = false; return; } m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); }
+
+function updateScene(t, pose) {
+  // tiles flip up on their phrases, fold away at 17.1 (camera elsewhere)
+  const gone = E.p2io(seg(t, 17.1, 17.4));
+  for (let i = 0; i < 4; i++) {
+    const h = tiles[i], ti = TILE_T[i];
+    const sc = seg(t, ti - 0.1, ti) * (1 - gone);
+    if (sc <= 0.001) { h.visible = false; continue; }
+    h.visible = true; h.scale.setScalar(sc);
+    h.rotation.x = 75 * D2R * E.backO(seg(t, ti, ti + 0.32)) * (1 - gone);
+  }
+  // server layers explode (S10.5) and collapse (S10.6); the ledger lights gold
+  for (let i = 0; i < 3; i++) layers[i].position.y = layerBase(i, t);
+  const gold = E.p2io(seg(t, 14.4, 14.8)) * (1 - E.p2io(seg(t, 17.067, 17.6)));
+  ledgerMat.color.copy(cPaper).lerp(cGold, gold);
+  // rust lane grows server -> outbound -> guarantor; the outbound slab rises as the lane reaches it
+  const grow = E.p2io(seg(t, 17.4, 19.6));
+  rustLane.visible = grow > 0.0005; rustLane.scale.x = Math.max(0.0005, grow);
+  const rise = seg(t, 18.0, 18.4);
+  outbound.visible = rise > 0;
+  if (outbound.visible) { const e = E.backO(rise); outbound.scale.set(0.92 + 0.08 * Math.min(1, e), Math.max(0.03, e), 0.92 + 0.08 * Math.min(1, e)); }
+  // guarantor phone: rings when the lane arrives (19.6), answered at 20.3
+  if (t < 19.6) guaScreenMat.color.copy(cIdle);
+  else if (t < 20.3) guaScreenMat.color.copy(cRingB).lerp(cRingA, 0.5 + 0.5 * Math.cos(2 * Math.PI * (t - 19.6) / 0.5));
+  else guaScreenMat.color.copy(cLive);
+  for (let i = 0; i < 2; i++) {
+    const r = ripples[i], u = frac((t - 19.6) / 0.7 + i * 0.5), on = t >= 19.6 && t < 20.45;
+    r.visible = on;
+    if (on) { r.scale.setScalar(0.75 + 0.75 * u); r.material.opacity = 0.75 * (1 - u) * (1 - seg(t, 20.3, 20.45)); }
+  }
+  // green lane: from the crane on, its radius follows the camera so it reads 6 px wide (hand-off line)
+  let s = 1;
+  if (t >= 22.367) {
+    const want = 6 / (2 * LR * kOf(pose.d));
+    s = t < 23.767 ? lerp(1, want, E.p2io(seg(t, 22.367, 23.767))) : want;
+  }
+  greenLane.scale.set(1, s, s); greenLane.position.y = LR * s;
+  // pulses
+  const envG = seg(t, 1.0, 1.5) * (1 - seg(t, 22.3, 22.8)), Lg = GREEN_X1 - GREEN_X0;
+  for (let i = 0; i < greenPulses.length; i++) {
+    const u = frac(t / 3.2 + i / greenPulses.length), edge = Math.min(1, u / 0.04, (1 - u) / 0.04);
+    setPulse(greenPulses[i], GREEN_X0 + Lg * u, 0.03, LANE_Z, 0.026 * envG * edge);
+  }
+  const envO = seg(t, 10.6, 10.9) * (1 - seg(t, 22.3, 22.8)), xC = CLA.x - CLA.w / 2 + 0.05, xS = SRV.x + SRV.w / 2 - 0.05;
+  for (let i = 0; i < goldPulses.length; i++) {
+    const u = frac(t / 0.9 + i / goldPulses.length), edge = Math.min(1, u / 0.08, (1 - u) / 0.08);
+    setPulse(goldPulses[i], lerp(xC, xS, u), 0.03, LANE_Z, 0.028 * envO * edge);
+  }
+  const eB = E.p2io(seg(t, 7.167, 8.067));
+  setPulse(bigPulse, lerp(REL.x + REL.w / 2 - 0.08, SRV.x - SRV.w / 2 + 0.1, eB), 0.07, LANE_Z, 0.065 * seg(t, 7.167, 7.25) * (1 - seg(t, 8.0, 8.12)));
+  const eR = E.p2io(seg(t, 22.0, 22.9));
+  setPulse(answerPulse, lerp(-0.35, GREEN_X0 + 0.02, eR), 0.05, LANE_Z, 0.05 * seg(t, 21.95, 22.05) * (1 - seg(t, 22.85, 22.95)));
+  // dashed answer: revealed 20.667-22.0, marching towards the borrower; gone as the dive starts
+  if (t < 20.667) dashes.visible = false;
+  else {
+    dashes.visible = true;
+    dashMat.opacity = 1 - seg(t, DIVE.a, DIVE.a + 0.13);
+    const reveal = ANS_LEN * E.p2io(seg(t, 20.667, 22.0)), phase = (t * 0.35) % DASH_SP;
+    let n = 0;
+    for (let i = 0; i < DASH_N; i++) {
+      const sArc = i * DASH_SP + phase;
+      if (sArc > reveal || sArc > ANS_LEN - 0.04) continue;
+      const u = sArc / ANS_LEN;
+      answerCurve.getPointAt(u, tmpP); answerCurve.getTangentAt(u, tmpT);
+      tmpQ.setFromAxisAngle(Y_AXIS, Math.atan2(-tmpT.z, tmpT.x));
+      tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
+      dashes.setMatrixAt(n++, tmpM);
+    }
+    dashes.count = n;
+    dashes.instanceMatrix.needsUpdate = true;
+    if (n === 0) dashes.visible = false;
+  }
+}
+
+// ---------------------------------------------------------------- labels (DOM, projected from 3D anchors)
+const AL = { bc: "-50%,-100%", cc: "-50%,-50%", tl: "0px,0px", tc: "-50%,0px", bl: "0px,-100%" };
+const LBL = [];
+function lab(id, o) { const el = document.getElementById(id); if (el) LBL.push(Object.assign({ el, dx: 0, dy: 0, al: "bc", fi: 0.3, fo: 0.15, rise: 12, vis: null }, o)); }
+const tileFace = (i) => () => { tiles[i].updateMatrixWorld(true); return tiles[i].localToWorld(V(0, 0.017, -0.17)); };
+const layerFront = (i) => (t) => V(SRV.x, layerBase(i, t) + 0.072, SRV.z + SRV.d / 2 + 0.012);
+lab("dp-l-relay", { at: V(REL.x, REL.h, REL.z - REL.d / 2), dy: -22, in: 0.767, out: 7.167 });
+TILE_T.forEach((ti, i) => lab("dp-l-t" + i, { at: tileFace(i), al: "cc", in: ti + 0.15, out: 7.167, rise: 0 }));
+lab("dp-l-ws", { at: V(-0.01, 0.03, LANE_Z), dy: -20, in: 7.35, out: 9.767 });
+lab("dp-l-srv", { at: V(SRV.x, 0.36, SRV.z - SRV.d / 2), dy: -22, in: 7.9, out: 9.767 });
+lab("dp-l-claude", { at: V(CLA.x, CLA.h, CLA.z - CLA.d / 2), dy: -22, in: 10.0, out: 13.267 });
+lab("dp-l-lay2", { at: layerFront(2), al: "cc", in: 13.95, out: 17.067 });
+lab("dp-l-lay1", { at: layerFront(1), al: "cc", in: 14.1, out: 17.067 });
+lab("dp-l-lay0", { at: layerFront(0), al: "cc", in: 14.25, out: 17.067 });
+lab("dp-k-loan", { fixed: [120, 104], al: "tl", in: 17.3, out: 20.5 });
+lab("dp-l-out", { at: V(OUT.x, OUT.h, OUT.z - OUT.d / 2), dy: -20, in: 18.3, out: 20.5 });
+lab("dp-l-cc", { at: V(OUT.x, 0.06, OUT.z + OUT.d / 2), al: "tc", dy: 22, in: 18.6, out: 20.5 });
+lab("dp-k-ans", { fixed: [120, 104], al: "tl", in: 20.8, out: 23.0 });
+const FIN = [
+  ["dp-f-bor", V(BOR.x, 0.07, BOR.z - 0.42), "bc", -14],
+  ["dp-f-rel", V(REL.x, REL.h, REL.z), "cc", 0],
+  ["dp-f-srv", V(SRV.x, 0.36, SRV.z - 1.32), "cc", 0],
+  ["dp-f-cla", V(CLA.x, CLA.h, CLA.z), "cc", 0],
+  ["dp-f-out", V(OUT.x, OUT.h, OUT.z), "cc", 0],
+  ["dp-f-gua", V(GUA.x, 0.05, GUA.z - 0.43), "bc", -14],
+];
+FIN.forEach((f, i) => lab(f[0], { at: f[1], al: f[2], dy: f[3], in: 23.35 + 0.05 * i, out: DIVE.a, fo: 0.1, rise: 8 }));
+
+const vP = new THREE.Vector3();
+function project(p) { vP.copy(p).project(camera); return vP.z > 1 ? null : [(vP.x + 1) * 960, (1 - vP.y) * 540]; }
+function show(el, on, L) { const v = on ? "visible" : "hidden"; if (!L || L.vis !== on) { el.style.visibility = v; if (L) L.vis = on; } }
+function placeLabels(t) {
+  for (const L of LBL) {
+    const a = Math.min(seg(t, L.in, L.in + L.fi), 1 - seg(t, L.out, L.out + L.fo));
+    if (a <= 0.001) { show(L.el, false, L); continue; }
+    let xy;
+    if (L.fixed) xy = L.fixed;
+    else { xy = project(typeof L.at === "function" ? L.at(t) : L.at); if (!xy) { show(L.el, false, L); continue; } }
+    const e = E.p3o(seg(t, L.in, L.in + 0.35));
+    const x = xy[0] + L.dx, y = xy[1] + L.dy + (1 - e) * L.rise;
+    show(L.el, true, L);
+    L.el.style.opacity = a.toFixed(3);
+    L.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(" + AL[L.al] + ")";
+  }
+  // S10.4 tool chips rise from the server's top (Tools) and stack; first chip ends highest
+  const srvTop = project(V(SRV.x, 3 * LAYER_H, SRV.z));
+  for (let i = 0; i < 5; i++) {
+    const el = document.getElementById("dp-c" + i), tIn = 10.3 + 0.2 * i;
+    const a = Math.min(seg(t, tIn, tIn + 0.2), 1 - seg(t, 13.267, 13.417));
+    if (a <= 0.001 || !srvTop) { show(el, false); continue; }
+    const e = E.p3o(seg(t, tIn, tIn + 0.45));
+    show(el, true);
+    el.style.opacity = a.toFixed(3);
+    el.style.transform = "translate(" + srvTop[0].toFixed(1) + "px," + (srvTop[1] - e * (70 + (4 - i) * 52)).toFixed(1) + "px) translate(-50%,-50%) scale(" + (0.9 + 0.1 * e).toFixed(3) + ")";
+  }
+  // F9 inset (placeholder for the real Live call feed): left of the server's front-left corner, clamped to the safe area
+  const f9 = document.getElementById("dp-f9"), f9l = document.getElementById("dp-l-f9");
+  const a9 = Math.min(seg(t, 9.767, 10.117), 1 - seg(t, 13.267, 13.417));
+  const corner = project(V(SRV.x - SRV.w / 2, 3 * LAYER_H, SRV.z + SRV.d / 2));
+  if (a9 <= 0.001 || !corner) { show(f9, false); show(f9l, false); S.f9 = null; }
+  else {
+    const e = E.p3o(seg(t, 9.767, 10.167));
+    const left = Math.min(1860 - 440, Math.max(60, corner[0] - 480));
+    const top = Math.min(1020 - 248, Math.max(116, corner[1] - 144)) + (1 - e) * 16;
+    show(f9, true); show(f9l, true);
+    f9.style.opacity = f9l.style.opacity = a9.toFixed(3);
+    f9.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px)";
+    f9l.style.transform = "translate(" + left.toFixed(1) + "px," + (top - 12).toFixed(1) + "px) translate(0px,-100%)";
+    S.f9 = { x: left, y: top, w: 440, h: 248 };
+  }
+}
+
+// ---------------------------------------------------------------- render(t)
+const outEl = document.getElementById("dp-out");
+let outOn = null;
+function render(tIn) {
+  const t = Math.max(0, Math.min(DUR, Number(tIn) || 0));
+  const pose = camPose(t);
+  applyPose(pose);
+  updateScene(t, pose);
+  if (renderer) renderer.render(scene, camera);
+  placeLabels(t);
+  const on = t >= 24.385;                       // last two frames (24.400, 24.433): pixel-true hand-off
+  if (on !== outOn) { outEl.style.visibility = on ? "visible" : "hidden"; outOn = on; }
+}
+
+// fallback driver when GSAP is absent: hf-seek carries root time; subtract the hosts' starts
+function hostOffset() {
+  let off = 0, el = canvas.parentElement;
+  while (el) { const s = el.getAttribute && el.getAttribute("data-start"); if (s) off += parseFloat(s) || 0; el = el.parentElement; }
+  return off;
+}
+if (S.driver !== "gsap") {
+  const off = hostOffset();
+  window.addEventListener("hf-seek", (e) => { const g = e && e.detail && typeof e.detail.time === "number" ? e.detail.time : window.__hfThreeTime || 0; S.t = g - off; render(S.t); });
+}
+
+try { if (renderer) renderer.compile(scene, camera); } catch (e) {}
+S.render = render;
+S.camera = camera;            // read-only handle for checks (projecting extra anchors)
+render(S.t || 0);
+if (S.resolve) S.resolve();
+</script>
+</template>
