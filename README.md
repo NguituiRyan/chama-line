@@ -69,7 +69,7 @@ flowchart LR
 
 - **One WebSocket per call.** Twilio turns speech into text and sends `prompt` messages. The server streams Claude's reply back as `text` tokens, so speech starts within the first sentence.
 - **Real barge-in.** On an `interrupt` message, the server aborts the Claude stream at once. It tells the model which words the caller actually heard, so the next reply picks up correctly.
-- **Two live calls, one conversation.** `request_loan` creates the loan and places an outbound call to the guarantor through the Twilio REST API. That call gets its own ConversationRelay session with a guarantor persona. When the guarantor decides, the result is injected into the borrower's call as an event, and Chama Line tells them without being asked. If nobody picks up, the borrower is told that too.
+- **Two live calls, one conversation.** `request_loan` creates the loan and places an outbound call to the guarantor through the Twilio REST API. That call gets its own ConversationRelay session with a guarantor persona. When the guarantor decides, the result is injected into the borrower's call as an event, and Chama Line tells them without being asked. If nobody picks up, or the guarantor wants time to think, the request is closed and the borrower is told, so they can ask again.
 - **Money rules live in code, not in the prompt.** Contribution months, arrears, loan limits (3× savings, up to 6 months, 5% a month flat) and guarantor cover all live in `src/chama/ledger.ts`. The model only talks, and every amount it says comes from a tool, in words written for speech ("thirty thousand shillings" / "shilingi elfu thelathini").
 - **Identity before anything.** Every account tool refuses to run until `identify_member` has matched the PIN (spoken or keypad). Three wrong PINs lock the call. Chama Line never moves money: the treasurer approves loans and pays out by M-Pesa.
 - **Bilingual.** `switch_language` sends a ConversationRelay `language` message, which swaps both the TTS voice and the speech recognition language mid-call.
@@ -91,7 +91,7 @@ flowchart LR
 
 ## Run it yourself
 
-Requires Node 20+.
+Requires Node 22.9 or later (the `engines` field in `package.json`).
 
 ```bash
 npm install
@@ -134,9 +134,9 @@ Copy `.env.example` to `.env` and fill in:
 | `TWILIO_PHONE_NUMBER` | a voice number. Set its **A call comes in** webhook to `POST {PUBLIC_URL}/twiml/inbound` |
 | `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID` | browser calling: create an API key, and a TwiML App whose Voice URL is `POST {PUBLIC_URL}/twiml/inbound` |
 
-Host it anywhere that runs a long-lived Node 22 process with WebSockets. Serverless functions won't hold the call socket. **[DEPLOY.md](DEPLOY.md)** has copy-paste commands for Azure App Service (the main host) and a Render fallback (`render.yaml`); **[GO-LIVE.md](GO-LIVE.md)** is the ordered checklist from a Twilio account to a submitted entry. `npm run check:live -- <url>` checks a deployed copy from outside. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`.
+Host it anywhere that runs a long-lived Node 22 process with WebSockets. Serverless functions won't hold the call socket. **[DEPLOY.md](DEPLOY.md)** has copy-paste commands for Azure App Service (the main host) and a Render fallback (`render.yaml`); **[GO-LIVE.md](GO-LIVE.md)** is the ordered checklist from a Twilio account to a submitted entry. `npm run check:live -- <url>` checks a deployed copy from outside. Twilio webhooks and the `/relay` socket are checked against `X-Twilio-Signature`. The tests check this with signatures made by Twilio's own algorithm (`test/relay.test.ts`); it gets confirmed with real Twilio traffic on the live line at go-live.
 
-If a caller goes quiet, Chama Line asks "Are you still there?" (in the call's language) after 20 seconds of silence, and says goodbye and hangs up only after a second 20 seconds of silence (`IDLE_NUDGE_MS`, `IDLE_HANGUP_MS`). ConversationRelay doesn't report when its voice has finished speaking unless speaker events are on, so the timer starts from an estimate of when the last words finish playing. The timer pauses while a caller is waiting: during the guarantor's call, and while the page has phone 1 on hold to answer phone 2.
+If a caller goes quiet, Chama Line asks "Are you still there?" (in the call's language) after 20 seconds of silence, and says goodbye and hangs up only after a second 20 seconds of silence (`IDLE_NUDGE_MS`, `IDLE_HANGUP_MS`). ConversationRelay doesn't report when its voice has finished speaking unless speaker events are on, so the timer starts from an estimate of when the last words finish playing. The timer pauses while a caller is waiting: during the guarantor's call, and while phone 1 is on hold because phone 2 is in a call. The page holds its own browser and simulated phones; a **Call me** call to a real mobile is held by the server instead, so anything the caller says meanwhile is answered once phone 2's call ends, not over it.
 
 Demo safety limits (all configurable): outbound "call me" only to `+1`, `+44` and `+254` numbers, 20 an hour overall and 4 per visitor; each call is capped at 7 minutes; at most 12 simulator sessions at once. The seeded members' phone numbers are fictional and never dialled.
 

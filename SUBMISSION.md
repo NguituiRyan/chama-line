@@ -1,14 +1,6 @@
 # Devpost submission draft: Chama Line
 
-Status: **draft, not submitted.** Ryan submits by **Sat 23 Jan 2027, 20:00 EAT** (hard deadline Tue 26 Jan, 04:00 EAT).
-
-The four ⟨placeholders⟩ (live URL, phone number, repo URL, video) can only exist after deployment and recording; GO-LIVE.md steps 5–8 produce them. Everything else is ready to paste. The text is in the first person singular, because this is an individual entry. Every claim below can be checked in the demo or the repo, and every number in it was measured.
-
-**Before pasting** (GO-LIVE step 6), check two things on the live line:
-1. **Kiswahili.** Check that speech recognition and the voice work. If recognition had to move from Deepgram to Google, change "Deepgram" in *How I built it*.
-2. **Timing.** Add the measured live-line timing to *Challenges* and *What I learned*: one sentence each, using only the measured numbers.
-
-Optional, Ryan's call: if it's true, add one line to *Inspiration* about a chama Ryan knows personally.
+This is the Devpost text draft. The ⟨placeholders⟩ (live URL, phone number, repo URL, video) are filled in after go-live (see GO-LIVE.md). The numbers below come from local runs: the simulator and the real Claude model, with typed text. Speech recognition, the voices and live-line timing are not measured yet; they are added after go-live.
 
 ---
 
@@ -40,11 +32,11 @@ A bilingual voice treasurer for Kenyan savings groups: check balances, log M-Pes
 Around a third of Kenyan adults take part in informal groups (FinAccess 2024). The chama is the best known: a group that pools a fixed amount every month and lends to its own members. The books are usually an exercise book and a WhatsApp group. The treasurer spends evenings answering the same calls: *how much do I owe? did my M-Pesa reach you? can I borrow?* Many members don't have smartphones or data, but everyone can make a phone call. And a chama loan needs a guarantor, which usually means a second round of phone calls.
 
 ### What it does
-Members call Chama Line in English or Kiswahili, and can switch at any time, even mid-sentence. After a PIN check (spoken or on the keypad), it can:
+Members call Chama Line in English or Kiswahili. They can ask it to switch language at any point in a call, and it switches from its next reply, for listening and for speaking. After a PIN check (spoken or on the keypad), it can:
 - read out their savings, any arrears by month, and what is due before the next meeting;
 - record an M-Pesa contribution: it checks the transaction code, spells it back, and applies it to the oldest unpaid month, pending the treasurer's confirmation;
 - check the chama's loan rules (up to 3× savings, 1–6 months, 5% a month) and read out the repayment;
-- **request the loan and phone the guarantor while the member waits.** The guarantor hears the amount and how much of their own savings stands behind it, then accepts or declines. Their answer comes back into the borrower's call as soon as the guarantor's call ends.
+- **request the loan and phone the guarantor while the member waits.** The guarantor hears the amount and how much of their own savings stands behind it, then accepts or declines. Their answer comes back into the borrower's call as soon as the guarantor's call ends. If the guarantor doesn't pick up or wants time to think, the request is closed and the member is told they can ask again.
 
 The treasurer sees everything land in a live ledger and approves loans there; Chama Line never moves money. The treasurer can also send a reminder call to a member in arrears, which ends with a recorded promise to pay. A member can only hear about their own account, and three wrong PINs lock the call and alert the treasurer.
 
@@ -54,7 +46,7 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 - **Claude** (Opus 5.5 at low effort) calls typed tools over the chama ledger. All the money rules live in code, and every amount it speaks comes from a tool, already written out in English and Kiswahili words.
 - **The guarantor call** is a second, outbound ConversationRelay call, placed through the Twilio REST API, with its own guarantor persona. A call registry lets one call pass an event into another. That is how the guarantor's answer reaches the borrower, and it is held until the guarantor's call has ended, so two voices never overlap.
 - **The demo page** uses the **Twilio Voice JS SDK**, so judges can call from a browser, and the guarantor's phone rings on the same page.
-- **A simulator** speaks the same ConversationRelay protocol. On top of it sit **56 offline tests**, which play whole calls with a scripted or fault-injecting model: barge-in in four places, silent callers, malformed and duplicate protocol messages, wrong PINs and wrong callers, and model stalls, failures, refusals and cut-offs. Two live scripts play whole calls against the real model and time every reply. One is in code-mixed English, Kiswahili and Sheng.
+- **A simulator** speaks the same ConversationRelay protocol. On top of it sit **76 offline tests**, which play whole calls with a scripted or fault-injecting model: barge-in in four places, silent callers, malformed and duplicate protocol messages, wrong PINs and wrong callers, and model stalls, failures, refusals and cut-offs. Two live scripts play whole calls against the real model and time every reply. One is in code-mixed English, Kiswahili and Sheng.
 - **Built for judging:**
   - Every visitor gets their own copy of the demo chama, so testers never trip over each other's loans.
   - Phone numbers are masked everywhere on the page.
@@ -70,8 +62,8 @@ The treasurer sees everything land in a live ledger and approves loans there; Ch
 - **Not every speed-up is one.** Caching the whole conversation sounded faster. Back to back on the same 12-turn test, it was slower (median 903 ms against 817 ms), though about 40% cheaper in tokens. On a voice line speed wins, so I left it off and kept caching only the system prompt and tools.
 
 ### Accomplishments that I'm proud of
-- A loan request that goes out to a guarantor and comes back, across two calls, while the borrower stays on the line.
-- Code-mixed Kenyan speech handled the way people actually talk. In a live-model test of 10 turns, every reply had the right numbers and a sensible language. Examples:
+- A loan request that goes out to a guarantor and comes back, across two calls, while the borrower stays on the line. This is tested end to end in the simulator; it gets confirmed on the live line at go-live.
+- Code-mixed Kenyan speech handled the way people actually talk. In a 10-turn test, I sent typed, code-mixed text over the simulator to the real model (`test/claude-mixing.ts`; no speech recognition was involved), and every reply had the right numbers and a sensible language. Examples:
   - "Niko na arrears ngapi?" got back *shilingi elfu kumi*, in Kiswahili;
   - "Nataka loan ya elfu ishirini for three months" got back a correct eligibility check for 20,000 over 3 months;
   - "Sawa, niko sure" didn't trigger the loan before a guarantor was named.
@@ -116,7 +108,7 @@ No microphone? **No microphone? Type instead** gives the same agent over the sam
 
 ## Video plan
 
-The script, timings and narration are in **`video/SCRIPT.md`**, written by the video workstream. The real-call takes it needs are in **`video/SHOTLIST.md`**, and GO-LIVE step 8 covers recording them.
+The script, timings and narration are in **`video/SCRIPT.md`**. The real-call takes it needs are in **`video/SHOTLIST.md`**, and GO-LIVE step 8 covers recording them.
 - Under 3:00.
 - Narrated with the local Kokoro voice `af_heart`.
 - A live call in the first 13 s: the guarantor's phone rings mid-call.
