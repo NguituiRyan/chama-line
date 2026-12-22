@@ -1,15 +1,26 @@
 <template>
 <!--
-  Scene C: the three.js data path (S10.1-S10.7, narration N07). 3D artist's file.
-  Local t = film - 117.133, 0 .. 24.467. Every visible state is a pure function of t:
-  no clocks, no Math.random (seeded PRNG for the paper), canvases drawn once at setup.
-  Driver: a paused GSAP timeline registered as window.__timelines["3d-data-path"] tweens a
-  setter 0 -> 24.467 (the same pattern as the grain in index.html); without GSAP it falls
-  back to hf-seek (global time minus the summed data-start of the hosts).
+  Scene C: the three.js data path (narration N07). 3D artist's file.
+  LENGTH IS ONE PARAMETER: DUR at the top of the first script (14.1 s; #root's data-duration and the
+  host's should equal it; a differing host value wins). Every key time is derived from it in schedule().
+  13.5 s and longer: the motion designer's v3 beats (film/TEAM.md B1-B6), as fractions of DUR (x DUR/14.1):
+    B1 0-2.3      the call comes in: out of the caller's screen to Twilio ConversationRelay (label ~0.5),
+                  the call travels to the Chama Line server
+    B2 2.3-6.1    Claude; tool chips rise from the server (3.6-5.2); gold stream Claude -> server
+    B3 6.1-8.6    money rules in code: the server's layers lift, the ledger lights gold (~6.8); the server
+                  stays in the left half (x < 1020) for the motion designer's code card (6.5-8.6)
+    B4 8.6-11.2   the second call goes out: rust lane to the Twilio outbound call slab and the guarantor's phone
+    B5 11.2-12.4  the answer comes back: dashed rust guarantor -> server -> the borrower's lane -> the borrower
+    B6 12.4-14.1  crane to the architecture layout (12.4-13.5), hold, dive into the green lane (13.75-14.1)
+  Under 13.5 s (fallback, e.g. a 12 s cut): three beats (in, out, ans) + crane 1.4 s, hold, dive 0.3 s.
+  Every visible state is a pure function of local time: no clocks, no Math.random (seeded PRNG),
+  canvases drawn once at setup. Driver: a paused GSAP timeline registered as
+  window.__timelines["3d-data-path"] tweens a setter 0 -> length (the grain pattern in index.html);
+  without GSAP it falls back to hf-seek (root time minus the summed data-start of the hosts).
   three.js 0.181.2 (MIT) is vendored at ../assets/3d/three/ (LICENSE beside it).
   Labels are DOM, placed every frame by projecting 3D anchors with the same camera.
   Tone: NoToneMapping with lights calibrated so a lit top face reads at its palette colour
-  (paper ~ #f5efe3, shade ~0.75); see TONE below. The plan said ACES; ACES shifts the palette.
+  (paper ~ #f5efe3 lit, ~0.75 in shade). The plan said ACES; ACES shifts the palette.
 -->
 <style>
 #root{position:absolute;inset:0;overflow:hidden;background:#123d2d}
@@ -21,52 +32,41 @@
 .dp-fin{font:700 30px/1 "Playfair Display",serif;letter-spacing:-0.01em}
 .dp-ink{color:#1b2a22}
 .dp-on{color:#fbf7ee}
-.dp-tile{font:500 28px/1 "Inter",sans-serif;color:#1b2a22}
 .dp-tag{background:rgba(251,247,238,.92);border-radius:10px;padding:10px 16px 11px;box-shadow:0 6px 18px rgba(27,42,34,.10);color:#1b2a22}
 .dp-mono{font:700 26px/1 "JetBrains Mono",monospace;color:#1b2a22}
-.dp-lay{font:400 26px/1.1 "Inter",sans-serif}
-.dp-lay b{font-weight:700}
 .dp-cc{font:400 26px/1.1 "Inter",sans-serif}
 .dp-cc code{font:700 24px/1 "JetBrains Mono",monospace;color:#b8502c}
 .dp-chip{font:700 24px/1 "JetBrains Mono",monospace;color:#fbf7ee;background:#1b2a22;padding:12px 20px 11px;border-radius:999px;box-shadow:0 8px 22px rgba(27,42,34,.18)}
-.dp-feedlab{font:400 26px/1.1 "Inter",sans-serif}
-#dp-f9{position:absolute;left:0;top:0;width:440px;height:248px;box-sizing:border-box;visibility:hidden;opacity:0;background:#1b2a22;border:2px solid rgba(251,247,238,.22);border-radius:14px;box-shadow:0 14px 36px rgba(27,42,34,.28);display:flex;align-items:center;justify-content:center;padding:28px 34px;text-align:center;color:#fbf7ee;font:600 24px/1.35 "Inter",sans-serif;will-change:transform,opacity}
+.dp-lay{font:400 26px/1.1 "Inter",sans-serif}
+.dp-lay b{font-weight:700}
 #dp-out{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#f5efe3;visibility:hidden}
 #dp-out-line{position:absolute;left:0;top:637px;width:1920px;height:6px;background:#0f5c40}
 </style>
 <script type="importmap">{"imports":{"three":"../assets/3d/three/three.module.js"}}</script>
-<div id="root" data-composition-id="3d-data-path" data-start="0" data-duration="24.467" data-width="1920" data-height="1080">
+<div id="root" data-composition-id="3d-data-path" data-start="0" data-duration="14.1" data-width="1920" data-height="1080">
   <canvas id="dp-gl" width="1920" height="1080"></canvas>
   <div id="dp-labels">
-    <!-- S10.1 / S10.2: the relay and its four tiles -->
+    <!-- beat 1: the call comes in -->
     <div id="dp-l-relay" class="dp-lab dp-st">Twilio ConversationRelay</div>
-    <div id="dp-l-t0" class="dp-lab dp-tile">speech to text</div>
-    <div id="dp-l-t1" class="dp-lab dp-tile">text to speech</div>
-    <div id="dp-l-t2" class="dp-lab dp-tile">interruptions</div>
-    <div id="dp-l-t3" class="dp-lab dp-tile">keypad</div>
-    <!-- S10.3 -->
     <div id="dp-l-ws" class="dp-lab dp-tag dp-mono">WebSocket /relay</div>
     <div id="dp-l-srv" class="dp-lab dp-st">Chama Line server</div>
-    <!-- S10.4 -->
     <div id="dp-l-claude" class="dp-lab dp-st">Claude</div>
+    <!-- 13.5 s and longer only: B2 tool chips, B3 server layers (the K8 line is on the motion designer's code card) -->
     <div id="dp-c0" class="dp-lab dp-chip">identify_member</div>
     <div id="dp-c1" class="dp-lab dp-chip">get_statement</div>
     <div id="dp-c2" class="dp-lab dp-chip">check_loan_eligibility</div>
     <div id="dp-c3" class="dp-lab dp-chip">request_loan</div>
     <div id="dp-c4" class="dp-lab dp-chip">record_guarantor_decision</div>
-    <div id="dp-l-f9" class="dp-lab dp-tag dp-feedlab">Live call feed (from the call above)</div>
-    <div id="dp-f9">REAL SCREEN RECORDING · F9 · recorded after go-live</div>
-    <!-- S10.5: the server's three layers (the K8 line itself is on the motion designer's code card) -->
     <div id="dp-l-lay2" class="dp-lab dp-tag dp-lay"><b>Relay session</b></div>
     <div id="dp-l-lay1" class="dp-lab dp-tag dp-lay"><b>Tools</b>, locked until the PIN matches</div>
-    <div id="dp-l-lay0" class="dp-lab dp-tag dp-lay"><b>Ledger</b>: money rules in code</div>
-    <!-- S10.6 -->
+    <div id="dp-l-lay0" class="dp-lab dp-tag dp-lay"><b>Chama ledger</b></div>
+    <!-- beat 2: the guarantor call goes out -->
     <div id="dp-k-loan" class="dp-lab dp-kick">For a loan: a second call</div>
     <div id="dp-l-out" class="dp-lab dp-st">Twilio outbound call</div>
     <div id="dp-l-cc" class="dp-lab dp-tag dp-cc"><code>calls.create</code> → second ConversationRelay session</div>
-    <!-- S10.7 -->
+    <!-- beat 3: the answer comes back -->
     <div id="dp-k-ans" class="dp-lab dp-kick">the answer goes into the borrower's live call</div>
-    <!-- top-down: the layout of docs/architecture.png -->
+    <!-- the architecture layout (docs/architecture.png), top-down -->
     <div id="dp-f-bor" class="dp-lab dp-fin dp-ink">Borrower</div>
     <div id="dp-f-rel" class="dp-lab dp-fin dp-on">Twilio ConversationRelay</div>
     <div id="dp-f-srv" class="dp-lab dp-fin dp-ink">Chama Line server</div>
@@ -74,13 +74,30 @@
     <div id="dp-f-out" class="dp-lab dp-fin dp-on">Twilio outbound call</div>
     <div id="dp-f-gua" class="dp-lab dp-fin dp-ink">Guarantor</div>
   </div>
-  <!-- out-frame hand-off: paper + the green lane line, y 637-643 (centre 640), 6 px, #0f5c40 -->
+  <!-- out-frame hand-off (last two frames): paper + the green lane line, y 637-643 (centre 640), 6 px, #0f5c40 -->
   <div id="dp-out"><div id="dp-out-line"></div></div>
 </div>
 <script>
 (function () {
-  var ID = "3d-data-path", DUR = 24.467;
+  // ===== THE ONE LENGTH PARAMETER (seconds). Every beat time is a fraction of it (see schedule()).
+  // 14.1 = the motion designer's v3 S10 slot (117.133-131.233). Keep #root's data-duration and the
+  // host's equal to it; if the host's data-duration differs, the host wins so the clip and the
+  // animation can never drift apart (the hand-off frame always lands on the clip's last frame).
+  var DUR = 14.1;
+  var ID = "3d-data-path";
+  function dpDuration() {
+    var c = document.getElementById("dp-gl"), root = c && c.parentElement, el = root && root.parentElement, d = 0;
+    while (el) {
+      if (el.getAttribute && el.getAttribute("data-composition-id") === ID) { var v = parseFloat(el.getAttribute("data-duration")); if (v > 0) d = v; }
+      el = el.parentElement;
+    }
+    if (d > 0 && Math.abs(d - DUR) > 0.001) console.warn("[3d-data-path] host data-duration " + d + " overrides DUR " + DUR);
+    var dur = d > 0 ? d : DUR;
+    if (root && root.setAttribute) root.setAttribute("data-duration", String(dur));
+    return dur;
+  }
   var S = (window.__dp3d = window.__dp3d || { t: 0, render: null });
+  S.dur = dpDuration();
   if (!S.ready) S.ready = new Promise(function (res) { S.resolve = res; });
   window.__hf = window.__hf || {};
   window.__hf.buildReady = window.__hf.buildReady || {};
@@ -88,7 +105,7 @@
   if (window.gsap) {
     var tl = gsap.timeline({ paused: true });
     var drv = { get t() { return S.t; }, set t(v) { S.t = v; if (S.render) S.render(v); } };
-    tl.fromTo(drv, { t: 0 }, { t: DUR, duration: DUR, ease: "none", lazy: false }, 0);
+    tl.fromTo(drv, { t: 0 }, { t: S.dur, duration: S.dur, ease: "none", lazy: false }, 0);
     window.__timelines = window.__timelines || {};
     window.__timelines[ID] = tl;
     S.driver = "gsap";
@@ -99,7 +116,6 @@
 </script>
 <script type="module">
 const S = window.__dp3d;
-const DUR = 24.467;
 let THREE;
 try { THREE = await import("three"); }
 catch (e) { THREE = await import(new URL("assets/3d/three/three.module.js", document.baseURI).href); }
@@ -115,8 +131,63 @@ const E = {
   p3o: (x) => 1 - Math.pow(1 - x, 3),
   p3i: (x) => x * x * x,
   backO: (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+  smooth: (x) => x * x * (3 - 2 * x),
 };
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---------------------------------------------------------------- schedule: every key time from the one length parameter
+function schedule(D) {
+  const full = D >= 13.5, NEVER = 1e9;
+  let B;                                                 // beats as [start, end] in local seconds
+  if (full) {                                            // motion designer's v3 keys (14.1 s), scaled
+    const f = D / 14.1, at = (x) => x * f;
+    B = { in: [0, at(2.3)], cla: [at(2.3), at(6.1)], led: [at(6.1), at(8.6)], out: [at(8.6), at(11.2)],
+          ans: [at(11.2), at(12.4)], crane: [at(12.4), at(13.5)], dive: [D - 0.35, D] };
+  } else {                                               // producer's cut (default 12 s)
+    const dive = 0.3, crane = 1.4, hold = Math.max(0.4, Math.min(1.2, 0.08 * D));
+    const Sd = Math.max(4.5, D - dive - hold - crane), a = 0.31 * Sd, b = a + 0.37 * Sd;
+    B = { in: [0, a], cla: null, led: null, out: [a, b], ans: [b, Sd], crane: [Sd, Sd + crane], dive: [D - dive, D] };
+  }
+  const len = (r) => r[1] - r[0], fr = (r, x) => r[0] + x * len(r);
+  const Lin = len(B.in), Lout = len(B.out);
+  const K = { D, full, B };
+  // in: out of the caller's screen to the relay, the call travels to the server
+  K.pull = 0.36 * Lin; K.relayIn = 0.22 * Lin; K.call0 = 0.12 * Lin;
+  if (full) { K.trav0 = B.in[1]; K.trav1 = B.in[1] + Math.min(0.9, 0.25 * len(B.cla)); }
+  else { K.trav0 = 0.48 * Lin; K.trav1 = 0.86 * Lin; }
+  K.call1 = K.trav1;
+  K.srvDwellEnd = full ? B.led[0] : B.out[0];          // the camera leaves the server + Claude framing
+  K.wsIn = full ? NEVER : 0.56 * Lin;                   // v3 dropped the WebSocket /relay label
+  K.srvIn = full ? K.trav1 - 0.35 : 0.70 * Lin;
+  K.claIn = full ? K.trav1 : 0.80 * Lin;
+  K.goldIn = full ? K.trav1 : 0.70 * Lin;
+  K.inOut = K.srvDwellEnd + (full ? 0 : 0.15);          // in-beat labels leave
+  // B2 tool chips, B3 server layers and gold ledger (13.5 s and longer only)
+  K.chip0 = full ? fr(B.cla, 0.342) : NEVER; K.chipStep = full ? 0.08 * len(B.cla) : 0;
+  K.ledCam1 = full ? B.led[0] + 0.5 : NEVER;            // camera puts the server in the left half by here
+  K.ex0 = full ? B.led[0] + 0.2 : NEVER; K.ex1 = K.ex0 + 0.5;
+  K.gold0 = full ? B.led[0] + 0.5 : NEVER;
+  K.layIn = full ? B.led[0] + 0.65 : NEVER;
+  K.collapse0 = B.out[0];
+  // out: the guarantor call goes out
+  K.s6a = fr(B.out, 0.24); K.s6b = fr(B.out, 0.80); K.loanIn = fr(B.out, 0.06);
+  K.grow0 = fr(B.out, 0.10); K.grow1 = fr(B.out, 0.75);
+  K.rise0 = K.grow0 + 0.3 * (K.grow1 - K.grow0);       // the rust lane reaches the outbound slab
+  K.ring0 = K.grow1;                                     // ... and the guarantor's phone
+  K.live = K.grow1 + Math.min(0.7, 0.18 * Lout);
+  K.outLabOut = B.out[1] - 0.1;
+  // ans: the answer comes back
+  K.b2 = B.ans[0];
+  K.ansIn = fr(B.ans, 0.05); K.ansCam = fr(B.ans, 0.40); K.dash1 = fr(B.ans, 0.55);
+  K.ret0 = fr(B.ans, 0.55); K.ret1 = fr(B.ans, 0.85);
+  // ending: crane, hold, dive (the dive lands on the last frame)
+  K.crane0 = B.crane[0]; K.crane1 = B.crane[1]; K.dive0 = B.dive[0]; K.last = D - 1 / 30;
+  K.finIn = K.crane0 + 0.7 * len(B.crane);              // final labels land during the last of the crane
+  K.outOn = D - 0.082;                                   // last two frames
+  return K;
+}
+const K = schedule(S.dur || 14.1);
+S.schedule = K;
 
 const PAL = {
   paper: 0xf5efe3, hi: 0xfbf7ee, ink: 0x1b2a22, green: 0x0f5c40, gold: 0xe0a53a, rust: 0xb8502c,
@@ -133,11 +204,10 @@ const SRV = { x: 1.835, z: -0.43, w: 2.67, d: 3.26 };     // Chama Line server, 
 const CLA = { x: 4.765, z: -1.33, w: 1.77, d: 1.25, h: 0.15 };   // Claude (ink)
 const OUT = { x: -1.84, z: OUT_Z, w: 2.63, d: 1.11, h: 0.12 };   // Twilio outbound call (rust)
 const GUA = { x: -4.64, z: 0.70 };                         // guarantor: smartphone
-const LAYER_H = 0.12, LAYER_OFF = [0, 0.7, 1.4];          // ledger, tools, relay session
+const LAYER_H = 0.12, SRV_H = 3 * LAYER_H, LAYER_OFF = [0, 0.7, 1.4];   // ledger, tools, relay session (B3 lift)
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById("dp-gl");
-const labelsRoot = document.getElementById("dp-labels");
 let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
@@ -214,8 +284,7 @@ function paperTile() {
 {
   const floorGeo = new THREE.PlaneGeometry(120, 120);
   floorGeo.rotateX(-Math.PI / 2);
-  const floor = mesh(floorGeo, std(PAL.paper, { map: paperTile(), roughness: 0.92 }), false, true);
-  floor.material.color.set(0xffffff);         // the map carries the paper colour
+  const floor = mesh(floorGeo, std(0xffffff, { map: paperTile(), roughness: 0.92 }), false, true);
   floor.position.set(0, 0, 0.32);             // puts a ruling line exactly on z = -1.43 (the lane)
   scene.add(floor);
   for (const mx of [-5.86, -5.80]) {          // exercise-book double margin, rust
@@ -239,8 +308,8 @@ function borrowerScreen() {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-const borrower = new THREE.Group();
 {
+  const borrower = new THREE.Group();
   borrower.position.set(BOR.x, 0, BOR.z);
   borrower.add(mesh(slabGeo(0.36, 0.84, 0.07, 0.06), std(PAL.ink, { roughness: 0.55 }), true, true));
   const sg = new THREE.PlaneGeometry(0.28, 0.30); sg.rotateX(-Math.PI / 2);
@@ -259,15 +328,12 @@ const borrower = new THREE.Group();
 const PHONE_EYE = new THREE.Vector3(BOR.x + 0.05, 0.0715, BOR.z - 0.27);
 
 // ---------------------------------------------------------------- stations
-const relay = mesh(slabGeo(REL.w, REL.d, REL.h, 0.1), std(PAL.green, { roughness: 0.68 }), true, true);
-relay.position.set(REL.x, 0, REL.z); scene.add(relay);
-
-const claude = mesh(slabGeo(CLA.w, CLA.d, CLA.h, 0.1), std(PAL.ink, { roughness: 0.6 }), true, true);
-claude.position.set(CLA.x, 0, CLA.z); scene.add(claude);
-
-const outbound = mesh(slabGeo(OUT.w, OUT.d, OUT.h, 0.1), std(PAL.rust, { roughness: 0.68 }), true, true);
-outbound.position.set(OUT.x, 0, OUT.z); outbound.visible = false; scene.add(outbound);
-
+{
+  const relay = mesh(slabGeo(REL.w, REL.d, REL.h, 0.1), std(PAL.green, { roughness: 0.68 }), true, true);
+  relay.position.set(REL.x, 0, REL.z); scene.add(relay);
+  const claude = mesh(slabGeo(CLA.w, CLA.d, CLA.h, 0.1), std(PAL.ink, { roughness: 0.6 }), true, true);
+  claude.position.set(CLA.x, 0, CLA.z); scene.add(claude);
+}
 // server: three paper layers, each on a thin ink rim (0 ledger, 1 tools, 2 relay session)
 const layers = [], ledgerMat = std(PAL.paper, { roughness: 0.8 });
 const cPaper = new THREE.Color(PAL.paper), cGold = new THREE.Color(PAL.gold);
@@ -279,22 +345,13 @@ for (let i = 0; i < 3; i++) {
   top.position.y = 0.022;
   L.add(rim, top); scene.add(L); layers.push(L);
 }
-
-// capability tiles: paper cards hinged on the relay's front half, flip up one per phrase
-const TILE_T = [2.867, 4.067, 5.167, 5.867], tiles = [];
-const tileGeo = slabGeo(0.55, 0.34, 0.016, 0.03, 0.004); tileGeo.translate(0, 0, -0.17);
-for (let i = 0; i < 4; i++) {
-  const hinge = new THREE.Group();
-  hinge.position.set(REL.x + (i - 1.5) * 0.63, REL.h, REL.z + 0.30);
-  const card = mesh(tileGeo, std(PAL.hi, { roughness: 0.85 }), true, true);
-  hinge.add(card); hinge.visible = false; scene.add(hinge);
-  tiles.push(hinge);
-}
+const outbound = mesh(slabGeo(OUT.w, OUT.d, OUT.h, 0.1), std(PAL.rust, { roughness: 0.68 }), true, true);
+outbound.position.set(OUT.x, 0, OUT.z); outbound.visible = false; scene.add(outbound);
 
 // guarantor: graphite smartphone; screen idle -> ringing amber -> live green
-const guarantor = new THREE.Group();
 const guaScreenMat = basic(PAL.idle);
 {
+  const guarantor = new THREE.Group();
   guarantor.position.set(GUA.x, 0, GUA.z);
   guarantor.add(mesh(slabGeo(0.42, 0.86, 0.05, 0.07), std(PAL.graphite, { roughness: 0.5 }), true, true));
   const sg = new THREE.PlaneGeometry(0.37, 0.78); sg.rotateX(-Math.PI / 2);
@@ -320,8 +377,9 @@ function straightLane(x0, x1, z, color) {
   scene.add(grp);
   return grp;
 }
-const greenLane = straightLane(BOR.x + 0.23, SRV.x - SRV.w / 2 + 0.05, LANE_Z, PAL.green);
-const inkLane = straightLane(SRV.x + SRV.w / 2 - 0.05, CLA.x - CLA.w / 2 + 0.05, LANE_Z, PAL.ink);
+const GREEN_X0 = BOR.x + 0.23, GREEN_X1 = SRV.x - SRV.w / 2 + 0.05;
+const greenLane = straightLane(GREEN_X0, GREEN_X1, LANE_Z, PAL.green);
+straightLane(SRV.x + SRV.w / 2 - 0.05, CLA.x - CLA.w / 2 + 0.05, LANE_Z, PAL.ink);
 // rust lane: grows from the server's front-left towards the guarantor (group anchored at the server end)
 const RUST_X0 = SRV.x - SRV.w / 2 + 0.04, RUST_X1 = GUA.x + 0.21;
 const rustLane = new THREE.Group();
@@ -332,7 +390,6 @@ const rustLane = new THREE.Group();
   rustLane.add(cyl); rustLane.position.set(RUST_X0, LR, OUT_Z); rustLane.visible = false;
   scene.add(rustLane);
 }
-const GREEN_X0 = BOR.x + 0.23, GREEN_X1 = SRV.x - SRV.w / 2 + 0.05;
 
 // dashed rust answer: guarantor -> along the front -> through the server -> into the borrower's lane
 const answerCurve = new THREE.CatmullRomCurve3([
@@ -340,8 +397,7 @@ const answerCurve = new THREE.CatmullRomCurve3([
 ].map((p) => new THREE.Vector3(p[0], 0.013, p[1])), false, "centripetal");
 const ANS_LEN = answerCurve.getLength(), DASH_SP = 0.13, DASH_N = Math.ceil(ANS_LEN / DASH_SP) + 2;
 const dashMat = std(PAL.rust, { roughness: 0.6, transparent: true, opacity: 1 });
-const dashGeo = new THREE.BoxGeometry(0.085, 0.01, 0.026);
-const dashes = new THREE.InstancedMesh(dashGeo, dashMat, DASH_N);
+const dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.085, 0.01, 0.026), dashMat, DASH_N);
 dashes.visible = false; dashes.receiveShadow = true; scene.add(dashes);
 
 // pulses (deterministic: position = f(frac(t * rate + i / n)))
@@ -349,7 +405,7 @@ const sphere = new THREE.SphereGeometry(1, 20, 14);
 const greenPulses = [], goldPulses = [];
 for (let i = 0; i < 7; i++) { const p = new THREE.Mesh(sphere, basic(PAL.wave)); p.visible = false; scene.add(p); greenPulses.push(p); }
 for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(sphere, basic(PAL.gold)); p.visible = false; scene.add(p); goldPulses.push(p); }
-const bigPulse = new THREE.Mesh(sphere, basic(0xbff0d6)); bigPulse.visible = false; scene.add(bigPulse);
+const callPulse = new THREE.Mesh(sphere, basic(0xbff0d6)); callPulse.visible = false; scene.add(callPulse);
 const answerPulse = new THREE.Mesh(sphere, basic(0xe07a4f)); answerPulse.visible = false; scene.add(answerPulse);
 
 // ---------------------------------------------------------------- camera: poses {t: target, d: distance, az, el} in degrees
@@ -364,46 +420,47 @@ function frameAt(p, sx, sy, d, az, el) {
   t.addScaledVector(rightOf(az), -(sx - 960) / k).addScaledVector(upOf(az, el), -(540 - sy) / k);
   return { t, d, az, el };
 }
-function mixPose(a, b, eT, eD, eA, eE) {
-  if (eD === undefined) eD = eT; if (eA === undefined) eA = eT; if (eE === undefined) eE = eA;
-  return { t: a.t.clone().lerp(b.t, eT), d: a.d * Math.pow(b.d / a.d, eD), az: lerp(a.az, b.az, eA), el: lerp(a.el, b.el, eE) };
+function mixPose(a, b, eT, eD, eA) {
+  if (eD === undefined) eD = eT; if (eA === undefined) eA = eT;
+  return { t: a.t.clone().lerp(b.t, eT), d: a.d * Math.pow(b.d / a.d, eD), az: lerp(a.az, b.az, eA), el: lerp(a.el, b.el, eA) };
 }
+const drift = (t, t0) => Math.min(4, Math.max(0, t - t0));   // seconds into a dwell (rates, not fractions)
 const P_PHONE = { t: PHONE_EYE.clone(), d: 0.06, az: 0, el: 90 };
-const dwRelay = (t) => { const u = seg(t, 1.1, 7.167); return frameAt([REL.x, REL.h, REL.z], 960, 610, 3.6 - 0.25 * u, -9 + 18 * u, 34); };
-const dwSrvA = (t) => { const u = seg(t, 8.067, 9.767); return frameAt([0.75, 0.15, -1.0], 960, 600, 5.0, -14 + 5 * u, 30); };
-const dwS4 = (t) => { const u = seg(t, 10.767, 13.267); return frameAt([SRV.x, 0.36, SRV.z], 860, 600, 8.3 - 0.3 * u, -4 + 2 * u, 38); };
-const dwS5 = (t) => { const u = seg(t, 14.2, 17.067); return frameAt([SRV.x, 0.85, SRV.z], 560, 492, 8.0 - 0.35 * u, -14 + 2 * u, 24); };
+const dwRelay = (t) => { const s = drift(t, K.pull); return frameAt([REL.x, REL.h, REL.z], 960, 610, 3.6 - 0.04 * s, -6 + 3 * s, 34); };
+const dwServer = (t) => { const s = drift(t, K.trav1); return frameAt([2.3, 0.2, -1.0], 960, 600, 6.2 - 0.06 * s, -10 + 2.5 * s, 32); };
+const dwLedger = (t) => { const s = drift(t, K.ledCam1); return frameAt([SRV.x, 0.85, SRV.z], 560, 492, 8.0 - 0.12 * s, -14 + 2 * s, 24); };
 const S6A = frameAt([-0.6, 0.1, OUT_Z], 960, 620, 5.0, -6, 30);
-const dwS6 = (t) => { const u = seg(t, 19.9, 20.667); return frameAt([-3.3, 0.05, OUT_Z], 900, 600, 5.2 - 0.12 * u, -2 + 1 * u, 32); };
-const dwS7 = (t) => { const u = seg(t, 21.7, 22.367); return frameAt([0.06, 0, -0.2], 960, 560, 10.8 - 0.2 * u, 0, 46); };
+const dwGuar = (t) => { const s = drift(t, K.s6b); return frameAt([-3.3, 0.05, OUT_Z], 900, 600, 5.2 - 0.15 * s, -2 + 1.3 * s, 32); };
+const dwWide = (t) => { const s = drift(t, K.ansCam); return frameAt([0.06, 0, -0.2], 960, 560, 10.8 - 0.25 * s, 0, 46); };
 // top-down hold: docs/architecture.png's layout at 1.2x (content 93% of the width, top row at y ~ 312)
 const TOP = { t: V(0.06, 0, 0.0), d: 10.73, az: 0, el: 90 };
-const DIVE = { a: 24.167, b: 24.433, d1: 0.27, x1: -0.01 };  // dive finishes on the last frame (24.433)
+const DIVE_D1 = 0.27, DIVE_X1 = -0.01;
 
 function camPose(t) {
-  if (t < 1.1) {                                        // pull out of the caller's screen
-    const B = dwRelay(1.1);
-    return mixPose(P_PHONE, B, E.p2io(seg(t, 0.05, 1.1)), E.p2o(seg(t, 0, 1.1)), E.p2io(seg(t, 0.08, 1.1)));
+  if (t < K.pull) {                                       // pull out of the caller's screen
+    const B = dwRelay(K.pull), p = K.pull;
+    return mixPose(P_PHONE, B, E.p2io(seg(t, 0.045 * p, p)), E.p2o(seg(t, 0, p)), E.p2io(seg(t, 0.07 * p, p)));
   }
-  if (t < 7.167) return dwRelay(t);
-  if (t < 8.067) return mixPose(dwRelay(7.167), dwSrvA(8.067), E.p2io(seg(t, 7.167, 8.067)));
-  if (t < 9.767) return dwSrvA(t);
-  if (t < 10.767) return mixPose(dwSrvA(9.767), dwS4(10.767), E.p2io(seg(t, 9.767, 10.767)));
-  if (t < 13.267) return dwS4(t);
-  if (t < 14.2) return mixPose(dwS4(13.267), dwS5(14.2), E.p2io(seg(t, 13.267, 14.2)));
-  if (t < 17.067) return dwS5(t);
-  if (t < 17.9) return mixPose(dwS5(17.067), S6A, E.p2io(seg(t, 17.067, 17.9)));
-  if (t < 19.9) return mixPose(S6A, dwS6(19.9), E.p2io(seg(t, 17.9, 19.9)));
-  if (t < 20.667) return dwS6(t);
-  if (t < 21.7) return mixPose(dwS6(20.667), dwS7(21.7), E.p2io(seg(t, 20.667, 21.7)));
-  if (t < 22.367) return dwS7(t);
-  if (t < 23.767) return mixPose(dwS7(22.367), TOP, E.p2io(seg(t, 22.367, 23.767)));   // crane 1.4 s
-  if (t < DIVE.a) return TOP;                                                          // hold 0.4 s
-  // dive: distance plunges (power3.in); the lane slides to y = 640 early (power3.out)
-  const u = seg(t, DIVE.a, DIVE.b), eD = E.p3i(u), eY = E.p3o(u);
-  const d = TOP.d * Math.pow(DIVE.d1 / TOP.d, eD), k = kOf(d);
+  if (t < K.trav0) return dwRelay(t);
+  if (t < K.trav1) return mixPose(dwRelay(K.trav0), dwServer(K.trav1), E.p2io(seg(t, K.trav0, K.trav1)));   // travel with the call
+  if (t < K.srvDwellEnd) return dwServer(t);
+  const out0 = K.B.out[0];
+  if (K.full && t < out0) {                               // B3: server to the left half (code card on the right)
+    if (t < K.ledCam1) return mixPose(dwServer(K.srvDwellEnd), dwLedger(K.ledCam1), E.p2io(seg(t, K.srvDwellEnd, K.ledCam1)));
+    return dwLedger(t);
+  }
+  if (t < K.s6a) return mixPose(K.full ? dwLedger(out0) : dwServer(out0), S6A, E.p2io(seg(t, out0, K.s6a)));
+  if (t < K.s6b) return mixPose(S6A, dwGuar(K.s6b), E.p2io(seg(t, K.s6a, K.s6b)));                         // track the rust lane
+  if (t < K.b2) return dwGuar(t);
+  if (t < K.ansCam) return mixPose(dwGuar(K.b2), dwWide(K.ansCam), E.p2io(seg(t, K.b2, K.ansCam)));
+  if (t < K.crane0) return dwWide(t);
+  if (t < K.crane1) return mixPose(dwWide(K.crane0), TOP, E.p2io(seg(t, K.crane0, K.crane1)));              // crane
+  if (t < K.dive0) return TOP;                                                                                // hold
+  // dive: distance plunges (power3.in) and lands on the last frame; the lane slides to y = 640 early (power3.out)
+  const u = seg(t, K.dive0, K.last), eD = E.p3i(u), eY = E.p3o(u);
+  const d = TOP.d * Math.pow(DIVE_D1 / TOP.d, eD), k = kOf(d);
   const yLane = lerp(540 + (LANE_Z - TOP.t.z) * kOf(TOP.d), 640, eY);
-  return { t: V(lerp(TOP.t.x, DIVE.x1, eY), 0, LANE_Z - (yLane - 540) / k), d, az: 0, el: 90 };
+  return { t: V(lerp(TOP.t.x, DIVE_X1, eY), 0, LANE_Z - (yLane - 540) / k), d, az: 0, el: 90 };
 }
 function applyPose(p) {
   const az = p.az * D2R, el = p.el * D2R;
@@ -417,71 +474,66 @@ function applyPose(p) {
 }
 
 // ---------------------------------------------------------------- scene state as a function of t
-const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpT = new THREE.Vector3();
+const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3(1, 1, 1), tmpT = new THREE.Vector3();
 const Y_AXIS = V(0, 1, 0);
 const cIdle = new THREE.Color(PAL.idle), cRingA = new THREE.Color(PAL.ringA), cRingB = new THREE.Color(PAL.ringB), cLive = new THREE.Color(PAL.liveA);
-const explode = (t) => E.p2io(seg(t, 13.4, 14.2)) * (1 - E.p2io(seg(t, 17.067, 17.6)));
+function setPulse(m, x, y, z, s) { if (s <= 0.0005) { m.visible = false; return; } m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); }
+// the call pulse glides over the relay slab instead of hiding under it
+const overRelay = (x) => E.smooth(seg(x, REL.x - REL.w / 2 - 0.2, REL.x - REL.w / 2 + 0.05)) * (1 - E.smooth(seg(x, REL.x + REL.w / 2 - 0.05, REL.x + REL.w / 2 + 0.2)));
+// B3 (13.5 s and longer): the server's layers lift apart, the ledger lights gold; both undo as B4 starts
+const collapse = (t) => 1 - E.p2io(seg(t, K.collapse0, K.collapse0 + 0.4));
+const explode = (t) => E.p2io(seg(t, K.ex0, K.ex1)) * collapse(t);
 const layerBase = (i, t) => i * LAYER_H + LAYER_OFF[i] * explode(t);
 
-function setPulse(m, x, y, z, s) { if (s <= 0.0005) { m.visible = false; return; } m.visible = true; m.position.set(x, y, z); m.scale.setScalar(s); }
-
 function updateScene(t, pose) {
-  // tiles flip up on their phrases, fold away at 17.1 (camera elsewhere)
-  const gone = E.p2io(seg(t, 17.1, 17.4));
-  for (let i = 0; i < 4; i++) {
-    const h = tiles[i], ti = TILE_T[i];
-    const sc = seg(t, ti - 0.1, ti) * (1 - gone);
-    if (sc <= 0.001) { h.visible = false; continue; }
-    h.visible = true; h.scale.setScalar(sc);
-    h.rotation.x = 75 * D2R * E.backO(seg(t, ti, ti + 0.32)) * (1 - gone);
-  }
-  // server layers explode (S10.5) and collapse (S10.6); the ledger lights gold
   for (let i = 0; i < 3; i++) layers[i].position.y = layerBase(i, t);
-  const gold = E.p2io(seg(t, 14.4, 14.8)) * (1 - E.p2io(seg(t, 17.067, 17.6)));
-  ledgerMat.color.copy(cPaper).lerp(cGold, gold);
-  // rust lane grows server -> outbound -> guarantor; the outbound slab rises as the lane reaches it
-  const grow = E.p2io(seg(t, 17.4, 19.6));
+  ledgerMat.color.copy(cPaper).lerp(cGold, E.p2io(seg(t, K.gold0, K.gold0 + 0.3)) * collapse(t));
+  // beat 2: rust lane grows server -> outbound -> guarantor; the outbound slab rises as the lane reaches it
+  const grow = E.p2io(seg(t, K.grow0, K.grow1));
   rustLane.visible = grow > 0.0005; rustLane.scale.x = Math.max(0.0005, grow);
-  const rise = seg(t, 18.0, 18.4);
+  const rise = seg(t, K.rise0, K.rise0 + 0.4);
   outbound.visible = rise > 0;
-  if (outbound.visible) { const e = E.backO(rise); outbound.scale.set(0.92 + 0.08 * Math.min(1, e), Math.max(0.03, e), 0.92 + 0.08 * Math.min(1, e)); }
-  // guarantor phone: rings when the lane arrives (19.6), answered at 20.3
-  if (t < 19.6) guaScreenMat.color.copy(cIdle);
-  else if (t < 20.3) guaScreenMat.color.copy(cRingB).lerp(cRingA, 0.5 + 0.5 * Math.cos(2 * Math.PI * (t - 19.6) / 0.5));
+  if (outbound.visible) { const e = E.backO(rise), w = 0.92 + 0.08 * Math.min(1, e); outbound.scale.set(w, Math.max(0.03, e), w); }
+  // guarantor phone: rings when the lane arrives, then answers
+  if (t < K.ring0) guaScreenMat.color.copy(cIdle);
+  else if (t < K.live) guaScreenMat.color.copy(cRingB).lerp(cRingA, 0.5 + 0.5 * Math.cos(2 * Math.PI * (t - K.ring0) / 0.5));
   else guaScreenMat.color.copy(cLive);
   for (let i = 0; i < 2; i++) {
-    const r = ripples[i], u = frac((t - 19.6) / 0.7 + i * 0.5), on = t >= 19.6 && t < 20.45;
+    const r = ripples[i], u = frac((t - K.ring0) / 0.7 + i * 0.5), on = t >= K.ring0 && t < K.live + 0.15;
     r.visible = on;
-    if (on) { r.scale.setScalar(0.75 + 0.75 * u); r.material.opacity = 0.75 * (1 - u) * (1 - seg(t, 20.3, 20.45)); }
+    if (on) { r.scale.setScalar(0.75 + 0.75 * u); r.material.opacity = 0.75 * (1 - u) * (1 - seg(t, K.live, K.live + 0.15)); }
   }
-  // green lane: from the crane on, its radius follows the camera so it reads 6 px wide (hand-off line)
+  // green lane: from the crane on, its radius follows the camera so it reads 6 px wide (the hand-off line)
   let s = 1;
-  if (t >= 22.367) {
+  if (t >= K.crane0) {
     const want = 6 / (2 * LR * kOf(pose.d));
-    s = t < 23.767 ? lerp(1, want, E.p2io(seg(t, 22.367, 23.767))) : want;
+    s = t < K.crane1 ? lerp(1, want, E.p2io(seg(t, K.crane0, K.crane1))) : want;
   }
   greenLane.scale.set(1, s, s); greenLane.position.y = LR * s;
-  // pulses
-  const envG = seg(t, 1.0, 1.5) * (1 - seg(t, 22.3, 22.8)), Lg = GREEN_X1 - GREEN_X0;
+  // live-call stream (green, phone -> server) and Claude's stream back (gold, Claude -> server)
+  const fadeEnd = 1 - seg(t, K.crane0, K.crane0 + 0.5);
+  const envG = seg(t, K.pull, K.pull + 0.4) * fadeEnd, Lg = GREEN_X1 - GREEN_X0;
   for (let i = 0; i < greenPulses.length; i++) {
     const u = frac(t / 3.2 + i / greenPulses.length), edge = Math.min(1, u / 0.04, (1 - u) / 0.04);
-    setPulse(greenPulses[i], GREEN_X0 + Lg * u, 0.03, LANE_Z, 0.026 * envG * edge);
+    setPulse(greenPulses[i], GREEN_X0 + Lg * u, 0.03, LANE_Z, 0.024 * envG * edge);
   }
-  const envO = seg(t, 10.6, 10.9) * (1 - seg(t, 22.3, 22.8)), xC = CLA.x - CLA.w / 2 + 0.05, xS = SRV.x + SRV.w / 2 - 0.05;
+  const envO = seg(t, K.goldIn, K.goldIn + 0.3) * fadeEnd, xC = CLA.x - CLA.w / 2 + 0.05, xS = SRV.x + SRV.w / 2 - 0.05;
   for (let i = 0; i < goldPulses.length; i++) {
     const u = frac(t / 0.9 + i / goldPulses.length), edge = Math.min(1, u / 0.08, (1 - u) / 0.08);
     setPulse(goldPulses[i], lerp(xC, xS, u), 0.03, LANE_Z, 0.028 * envO * edge);
   }
-  const eB = E.p2io(seg(t, 7.167, 8.067));
-  setPulse(bigPulse, lerp(REL.x + REL.w / 2 - 0.08, SRV.x - SRV.w / 2 + 0.1, eB), 0.07, LANE_Z, 0.065 * seg(t, 7.167, 7.25) * (1 - seg(t, 8.0, 8.12)));
-  const eR = E.p2io(seg(t, 22.0, 22.9));
-  setPulse(answerPulse, lerp(-0.35, GREEN_X0 + 0.02, eR), 0.05, LANE_Z, 0.05 * seg(t, 21.95, 22.05) * (1 - seg(t, 22.85, 22.95)));
-  // dashed answer: revealed 20.667-22.0, marching towards the borrower; gone as the dive starts
-  if (t < 20.667) dashes.visible = false;
+  // beat 1: the call itself, phone -> relay -> server
+  const eC = E.p2io(seg(t, K.call0, K.call1)), xCall = lerp(GREEN_X0, SRV.x - SRV.w / 2 + 0.1, eC);
+  setPulse(callPulse, xCall, 0.07 + (REL.h + 0.01) * overRelay(xCall), LANE_Z, 0.065 * seg(t, K.call0, K.call0 + 0.12) * (1 - seg(t, K.call1 - 0.06, K.call1 + 0.06)));
+  // beat 3: the answer, back along the green lane to the borrower's phone
+  const eR = E.p2io(seg(t, K.ret0, K.ret1)), xRet = lerp(-0.35, GREEN_X0 + 0.02, eR);
+  setPulse(answerPulse, xRet, 0.05 + (REL.h + 0.01) * overRelay(xRet), LANE_Z, 0.05 * seg(t, K.ret0 - 0.05, K.ret0 + 0.05) * (1 - seg(t, K.ret1 - 0.05, K.ret1 + 0.05)));
+  // dashed answer: revealed b2 -> dash1, marching towards the borrower; gone as the dive starts
+  if (t < K.b2) dashes.visible = false;
   else {
     dashes.visible = true;
-    dashMat.opacity = 1 - seg(t, DIVE.a, DIVE.a + 0.13);
-    const reveal = ANS_LEN * E.p2io(seg(t, 20.667, 22.0)), phase = (t * 0.35) % DASH_SP;
+    dashMat.opacity = 1 - seg(t, K.dive0, K.dive0 + 0.13);
+    const reveal = ANS_LEN * E.p2io(seg(t, K.b2, K.dash1)), phase = (t * 0.35) % DASH_SP;
     let n = 0;
     for (let i = 0; i < DASH_N; i++) {
       const sArc = i * DASH_SP + phase;
@@ -489,8 +541,7 @@ function updateScene(t, pose) {
       const u = sArc / ANS_LEN;
       answerCurve.getPointAt(u, tmpP); answerCurve.getTangentAt(u, tmpT);
       tmpQ.setFromAxisAngle(Y_AXIS, Math.atan2(-tmpT.z, tmpT.x));
-      tmpM.compose(tmpP, tmpQ, tmpS.set(1, 1, 1));
-      dashes.setMatrixAt(n++, tmpM);
+      dashes.setMatrixAt(n++, tmpM.compose(tmpP, tmpQ, tmpS));
     }
     dashes.count = n;
     dashes.instanceMatrix.needsUpdate = true;
@@ -499,74 +550,49 @@ function updateScene(t, pose) {
 }
 
 // ---------------------------------------------------------------- labels (DOM, projected from 3D anchors)
-const AL = { bc: "-50%,-100%", cc: "-50%,-50%", tl: "0px,0px", tc: "-50%,0px", bl: "0px,-100%" };
+const AL = { bc: "-50%,-100%", cc: "-50%,-50%", tl: "0px,0px", tc: "-50%,0px" };
 const LBL = [];
 function lab(id, o) { const el = document.getElementById(id); if (el) LBL.push(Object.assign({ el, dx: 0, dy: 0, al: "bc", fi: 0.3, fo: 0.15, rise: 12, vis: null }, o)); }
-const tileFace = (i) => () => { tiles[i].updateMatrixWorld(true); return tiles[i].localToWorld(V(0, 0.017, -0.17)); };
-const layerFront = (i) => (t) => V(SRV.x, layerBase(i, t) + 0.072, SRV.z + SRV.d / 2 + 0.012);
-lab("dp-l-relay", { at: V(REL.x, REL.h, REL.z - REL.d / 2), dy: -22, in: 0.767, out: 7.167 });
-TILE_T.forEach((ti, i) => lab("dp-l-t" + i, { at: tileFace(i), al: "cc", in: ti + 0.15, out: 7.167, rise: 0 }));
-lab("dp-l-ws", { at: V(-0.01, 0.03, LANE_Z), dy: -20, in: 7.35, out: 9.767 });
-lab("dp-l-srv", { at: V(SRV.x, 0.36, SRV.z - SRV.d / 2), dy: -22, in: 7.9, out: 9.767 });
-lab("dp-l-claude", { at: V(CLA.x, CLA.h, CLA.z - CLA.d / 2), dy: -22, in: 10.0, out: 13.267 });
-lab("dp-l-lay2", { at: layerFront(2), al: "cc", in: 13.95, out: 17.067 });
-lab("dp-l-lay1", { at: layerFront(1), al: "cc", in: 14.1, out: 17.067 });
-lab("dp-l-lay0", { at: layerFront(0), al: "cc", in: 14.25, out: 17.067 });
-lab("dp-k-loan", { fixed: [120, 104], al: "tl", in: 17.3, out: 20.5 });
-lab("dp-l-out", { at: V(OUT.x, OUT.h, OUT.z - OUT.d / 2), dy: -20, in: 18.3, out: 20.5 });
-lab("dp-l-cc", { at: V(OUT.x, 0.06, OUT.z + OUT.d / 2), al: "tc", dy: 22, in: 18.6, out: 20.5 });
-lab("dp-k-ans", { fixed: [120, 104], al: "tl", in: 20.8, out: 23.0 });
-const FIN = [
+lab("dp-l-relay", { at: V(REL.x, REL.h, REL.z - REL.d / 2), dy: -22, in: K.relayIn, out: K.trav0 + 0.3 * (K.trav1 - K.trav0) });
+lab("dp-l-ws", { at: V(-0.01, 0.03, LANE_Z), dy: -20, in: K.wsIn, out: K.inOut });
+lab("dp-l-srv", { at: V(SRV.x, SRV_H, SRV.z - SRV.d / 2), dy: -22, in: K.srvIn, out: K.inOut });
+lab("dp-l-claude", { at: V(CLA.x, CLA.h, CLA.z - CLA.d / 2), dy: -22, in: K.claIn, out: K.inOut });
+// B2 tool chips rise from the server's top (Tools) and stack, first chip highest, clear of the server's name
+for (let i = 0; i < 5; i++) {
+  const slot = 30 + (4 - i) * 50;
+  lab("dp-c" + i, { at: V(SRV.x, SRV_H, SRV.z), al: "cc", dy: -slot, rise: slot, fi: 0.2, in: K.chip0 + i * K.chipStep, out: K.inOut });
+}
+// B3 layer tags on the lifted layers' front faces (top layer first)
+for (let i = 2; i >= 0; i--) {
+  lab("dp-l-lay" + i, { at: (t) => V(SRV.x, layerBase(i, t) + 0.072, SRV.z + SRV.d / 2 + 0.012), al: "cc", in: K.layIn + 0.1 * (2 - i), out: K.collapse0 });
+}
+lab("dp-k-loan", { fixed: [120, 104], al: "tl", in: K.loanIn, out: K.outLabOut });
+lab("dp-l-out", { at: V(OUT.x, OUT.h, OUT.z - OUT.d / 2), dy: -20, in: K.rise0 + 0.25, out: K.outLabOut });
+lab("dp-l-cc", { at: V(OUT.x, 0.06, OUT.z + OUT.d / 2), al: "tc", dy: 22, in: K.rise0 + 0.5, out: K.outLabOut });
+lab("dp-k-ans", { fixed: [120, 104], al: "tl", in: K.ansIn, out: K.crane0 + 0.3 });
+[
   ["dp-f-bor", V(BOR.x, 0.07, BOR.z - 0.42), "bc", -14],
   ["dp-f-rel", V(REL.x, REL.h, REL.z), "cc", 0],
-  ["dp-f-srv", V(SRV.x, 0.36, SRV.z - 1.32), "cc", 0],
+  ["dp-f-srv", V(SRV.x, SRV_H, SRV.z - 1.32), "cc", 0],
   ["dp-f-cla", V(CLA.x, CLA.h, CLA.z), "cc", 0],
   ["dp-f-out", V(OUT.x, OUT.h, OUT.z), "cc", 0],
   ["dp-f-gua", V(GUA.x, 0.05, GUA.z - 0.43), "bc", -14],
-];
-FIN.forEach((f, i) => lab(f[0], { at: f[1], al: f[2], dy: f[3], in: 23.35 + 0.05 * i, out: DIVE.a, fo: 0.1, rise: 8 }));
+].forEach((f, i) => lab(f[0], { at: f[1], al: f[2], dy: f[3], in: K.finIn + 0.05 * i, out: K.dive0, fo: 0.1, rise: 8 }));
 
 const vP = new THREE.Vector3();
 function project(p) { vP.copy(p).project(camera); return vP.z > 1 ? null : [(vP.x + 1) * 960, (1 - vP.y) * 540]; }
-function show(el, on, L) { const v = on ? "visible" : "hidden"; if (!L || L.vis !== on) { el.style.visibility = v; if (L) L.vis = on; } }
+function show(L, on) { if (L.vis !== on) { L.el.style.visibility = on ? "visible" : "hidden"; L.vis = on; } }
 function placeLabels(t) {
   for (const L of LBL) {
     const a = Math.min(seg(t, L.in, L.in + L.fi), 1 - seg(t, L.out, L.out + L.fo));
-    if (a <= 0.001) { show(L.el, false, L); continue; }
-    let xy;
-    if (L.fixed) xy = L.fixed;
-    else { xy = project(typeof L.at === "function" ? L.at(t) : L.at); if (!xy) { show(L.el, false, L); continue; } }
+    if (a <= 0.001) { show(L, false); continue; }
+    const xy = L.fixed || project(typeof L.at === "function" ? L.at(t) : L.at);
+    if (!xy) { show(L, false); continue; }
     const e = E.p3o(seg(t, L.in, L.in + 0.35));
     const x = xy[0] + L.dx, y = xy[1] + L.dy + (1 - e) * L.rise;
-    show(L.el, true, L);
+    show(L, true);
     L.el.style.opacity = a.toFixed(3);
     L.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(" + AL[L.al] + ")";
-  }
-  // S10.4 tool chips rise from the server's top (Tools) and stack; first chip ends highest
-  const srvTop = project(V(SRV.x, 3 * LAYER_H, SRV.z));
-  for (let i = 0; i < 5; i++) {
-    const el = document.getElementById("dp-c" + i), tIn = 10.3 + 0.2 * i;
-    const a = Math.min(seg(t, tIn, tIn + 0.2), 1 - seg(t, 13.267, 13.417));
-    if (a <= 0.001 || !srvTop) { show(el, false); continue; }
-    const e = E.p3o(seg(t, tIn, tIn + 0.45));
-    show(el, true);
-    el.style.opacity = a.toFixed(3);
-    el.style.transform = "translate(" + srvTop[0].toFixed(1) + "px," + (srvTop[1] - e * (70 + (4 - i) * 52)).toFixed(1) + "px) translate(-50%,-50%) scale(" + (0.9 + 0.1 * e).toFixed(3) + ")";
-  }
-  // F9 inset (placeholder for the real Live call feed): left of the server's front-left corner, clamped to the safe area
-  const f9 = document.getElementById("dp-f9"), f9l = document.getElementById("dp-l-f9");
-  const a9 = Math.min(seg(t, 9.767, 10.117), 1 - seg(t, 13.267, 13.417));
-  const corner = project(V(SRV.x - SRV.w / 2, 3 * LAYER_H, SRV.z + SRV.d / 2));
-  if (a9 <= 0.001 || !corner) { show(f9, false); show(f9l, false); S.f9 = null; }
-  else {
-    const e = E.p3o(seg(t, 9.767, 10.167));
-    const left = Math.min(1860 - 440, Math.max(60, corner[0] - 480));
-    const top = Math.min(1020 - 248, Math.max(116, corner[1] - 144)) + (1 - e) * 16;
-    show(f9, true); show(f9l, true);
-    f9.style.opacity = f9l.style.opacity = a9.toFixed(3);
-    f9.style.transform = "translate(" + left.toFixed(1) + "px," + top.toFixed(1) + "px)";
-    f9l.style.transform = "translate(" + left.toFixed(1) + "px," + (top - 12).toFixed(1) + "px) translate(0px,-100%)";
-    S.f9 = { x: left, y: top, w: 440, h: 248 };
   }
 }
 
@@ -574,13 +600,13 @@ function placeLabels(t) {
 const outEl = document.getElementById("dp-out");
 let outOn = null;
 function render(tIn) {
-  const t = Math.max(0, Math.min(DUR, Number(tIn) || 0));
+  const t = Math.max(0, Math.min(K.D, Number(tIn) || 0));
   const pose = camPose(t);
   applyPose(pose);
   updateScene(t, pose);
   if (renderer) renderer.render(scene, camera);
   placeLabels(t);
-  const on = t >= 24.385;                       // last two frames (24.400, 24.433): pixel-true hand-off
+  const on = t >= K.outOn;                      // last two frames: pixel-true hand-off
   if (on !== outOn) { outEl.style.visibility = on ? "visible" : "hidden"; outOn = on; }
 }
 
