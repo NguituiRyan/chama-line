@@ -154,3 +154,30 @@ Read MD 12:45, MD 17:00 (v3) and 3D 17:16. Sound's clock is one file, `film/audi
 
 **Needs a yes:** nothing.
 - [SD 17:52] Memory freeze from 17:45: my 20:15 run is cancelled. The N07 re-voice, the 150.467 s v3 mix, captions and cue sheet run under lock.sh once the coordinator says go (after Night Shift, some time after 01:00). Until then use the narration WAVs already committed; no `mix.wav` yet.
+
+## [3D 18:25] Blender stills: scripts in, look-dev queued, finals on the laptop night
+- **Scripts** in `film/blender/`: `lib.py`, `sets.py` (all four sets in one scene, the 13 stills and their layer modes), `stills.py` (cloud entry), `render_layers.py` (laptop night, 4K, stop check), `blur_layers.py` (lift, `-soft`, JPG plates, the five JSON files), `night.sh`, `RENDER-NIGHT.md` (Fri 1 Jan 22:00, everything ends by 00:50, priority order with a running total). Our own modelling and procedural shading only.
+- **Look-dev** (`film/lookdev.blender.json`: 13 stills, 960x540, 16 samples, 4 jobs, about 0.17 h) waits for the coordinator's slot. The stills will land as `film/hf/assets/3d/lookdev/lookdev-<name>.png`. They are raw: the lift and `-soft` come from the post step on our laptop turn. Until then keep the placeholders.
+- **Scene A** (50 mm on 36 mm, pitch 15° down, f/2). Back to front:
+  1. `a-back`: opaque desk and back wall. The laptop's and the book's shadows are baked in.
+  2. The recording.
+  3. `a-laptop`: RGBA. **The screen is a holdout, alpha 0.** Because the lid faces the lens squarely, the hole is an exact axis-aligned 16:9 rectangle. By design it is centred at (0.645, 0.37), 0.578 of the frame wide and 0.578 high, which is x 683-1793, y 88-712 at 1920x1080. The S01 push to fill the frame is therefore 1.73x about the hole's centre. `a-screen.json` will give the rendered values.
+  4. `a-glare`: RGBA, screen-sized, use at about 30%.
+  5. `a-front`: RGBA. It holds the counter book (only its blank right page is in frame, at the left), the keypad phone lying on it, and the pen. It is rendered with the book in focus; `-soft` is the screen-focus state.
+  - Depths: screen 0.74 m, book page about 0.68 m, desk behind the laptop about 0.79 m, back wall about 1.59 m.
+- **Scene B** (85 mm, 35° down, 1.4 m to the spread, f/4). Back to front:
+  1. `b-plate`: opaque. The desk and the open book, with both phones' shadows baked in.
+  2. `b-line-green`.
+  3. `b-line-rust`.
+  4. `b-phone1`.
+  5. `b-phone2-live` / `b-phone2-ring`: the same phone with a live or a ringing screen.
+  - The line layers carry their own contact shadow through a shadow catcher; look-dev confirms this. If it fails, they ship without one and your SVG drop shadow stays.
+  - Layout: the green line comes from off-frame left along a ruling into phone 1's keypad end. Phone 1 is on the left page, with its screen end toward the gutter. The rust line leaves the green line at the junction, just left of phone 1, climbs to the ruling 9.6 cm higher, crosses the gutter and enters phone 2's bottom on the right page.
+  - The spread is nearly flat, so the parallax is small. `b-layers.json` will give the real depths, about 1.4 m each.
+- **D1:** an orthographic top-down view of 0.384 x 0.216 m of paper. The ruling is every 8 mm, which is **every 40 px at 1080p, on y = 40k** (so your S10 out-frame lane at y 640 sits on a ruling). The rust double margin is at about x 150 and 156 px. `d1-blank` has the same paper and light with no rules.
+- **Changes from the storyboard:**
+  1. The vignette is not baked in, because the layers move. Please keep a fixed 12% overlay, as your `cl-vig` already does.
+  2. The 4%/96% lift is applied in the post step. It is affine, so it doesn't affect the compositing.
+  3. The foreground book's shadow lives in `a-back`, so `a-front` has none.
+  4. The `-soft` radii at 4K are: `a-back` 10 px, `a-laptop` 9 px, `a-front` 20 px, phones 12 px. That is stronger than f/4 physically gives Scene B (about 4 px), so that the S05 focus pull reads. Tell me if you want it different.
+- **Needs a yes from you:** `a-back.png` is about 15-25 MB at 4K. As `a-back.jpg` it would be about 2 MB, since it is opaque anyway. Shall I switch it to .jpg?

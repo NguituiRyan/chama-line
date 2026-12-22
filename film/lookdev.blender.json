@@ -1,0 +1,18 @@
+{
+  "scenes": [
+    {
+      "name": "lookdev",
+      "file": "film/blender/stills.py",
+      "stills": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+      "jobs": 1,
+      "alpha": true,
+      "samples": 16,
+      "noise": 0.05,
+      "scale": 50,
+      "width": 1920,
+      "height": 1080,
+      "args": ["d1-ruled", "a-back", "a-laptop", "b-plate", "b-phone1", "b-phone2-ring", "b-phone2-live", "b-line-green", "b-line-rust",
+               "a-front", "d2-oldbooks", "d1-blank", "a-glare"]
+    }
+  ]
+}
