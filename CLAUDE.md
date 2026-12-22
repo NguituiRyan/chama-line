@@ -1,6 +1,6 @@
 # Chama Line: notes for Claude
 
-Twilio Voice AI Hackathon entry (Track 1). A bilingual (English/Swahili) voice treasurer for Kenyan chamas, on Twilio ConversationRelay + Claude. Deadline Tue 26 Jan 2027 04:00 EAT; internal submit target Sat 23 Jan. See FACTS.md (verified rules and dates), PLAN.md (milestones, Ryan-only actions), SUBMISSION.md (form draft).
+Twilio Voice AI Hackathon entry (Track 1). A bilingual (English/Swahili) voice treasurer for Kenyan chamas, on Twilio ConversationRelay + Claude. Deadline Tue 26 Jan 2027 04:00 EAT; internal submit target Sat 23 Jan. SUBMISSION.md is the form draft and GO-LIVE.md the go-live checklist. Planning notes (FACTS.md, PLAN.md) are kept locally, out of the public repo.
 
 ## Commands
 - `npm run build`: typecheck + esbuild server (`dist/server.js`) + web bundle (`public/app.js`, git-ignored)

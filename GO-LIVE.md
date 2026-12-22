@@ -96,7 +96,7 @@ Claude runs `az webapp log tail …` throughout. Do these in order, and press **
     2. `SPEECH_MODEL_SW=nova-3`
     3. `STT_PROVIDER_SW=Google` with `SPEECH_MODEL_SW=long`
 
-    These are all app settings, so no code change is needed. Then record the result in FACTS.md.
+    These are all app settings, so no code change is needed. Then record the result in SUBMISSION.md (Challenges).
 - [ ] **Interruption.** Ask "Tell me everything about my account", and talk over the reply after a few words. The voice stops at once, and the next reply doesn't repeat what was already said.
 - [ ] **Wrong PIN.** Give three wrong PINs. The call says it's locked and ends, and the treasurer's inbox shows the lock.
 - [ ] **Silence.** After a reply, say nothing. "Are you still there?" comes at about 20 s, then a goodbye and hang-up after a further 20 s of silence. Check that it doesn't fire while Chama Line is still talking (a long reply). If it does, set `IDLE_MS_PER_CHAR=90`, or `RELAY_SPEAKER_EVENTS=1`.
