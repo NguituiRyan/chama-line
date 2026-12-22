@@ -17,9 +17,10 @@
 .s10code-m{color:#6b6355}
 #s10code-hl{position:absolute;left:0;top:0;width:840px;height:25px;background:rgba(224,165,58,.30);border-left:6px solid #e0a53a}
 </style>
-<div id="root" data-composition-id="s10code" data-start="0" data-duration="3.8" data-width="1920" data-height="1080">
-<!-- S10.5 code card over the data path (130.4-134.2): the real eligibility check from src/chama/ledger.ts, lines 370-379,
-     line 372 highlighted (registry code-highlight, restyled to paper and ink). Long lines soft-wrap like an editor. -->
+<div id="root" data-composition-id="s10code" data-start="0" data-duration="2.1" data-width="1920" data-height="1080">
+<!-- S10 B3 over the data path (123.633-125.733, v3 clock): the line "Money rules: in code, not in the prompt." and a 1 s
+     flash of the real eligibility check from src/chama/ledger.ts, lines 370-379, line 372 highlighted (registry
+     code-highlight, restyled to paper and ink). Long lines soft-wrap like an editor. -->
 <div id="s10code-k8"></div>
 <div id="s10code-card">
   <div id="s10code-head"><div id="s10code-file">src/chama/ledger.ts</div><div id="s10code-lines">lines 370&#8211;379</div></div>
@@ -28,7 +29,7 @@
 </div>
 <script>
 (function () {
-  var P = "s10code", AT = 130.4, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T;
+  var P = "s10code", AT = 123.633, tl = gsap.timeline({ paused: true }), K = CL.ctx(P, tl, AT), $ = K.$, T = K.T;
   // the source lines, verbatim (2-space base indent removed); a "\n" marks an editor soft-wrap
   var SRC = [
     [370, "eligibility(memberId: string, amount: number, months: number) {"],
@@ -65,12 +66,13 @@
   var hl = $("hl"); hl.style.top = hlY + "px";
   var card = $("card");
   gsap.set(card, { x: 120, opacity: 0 });
-  tl.to(card, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, T(130.55));
+  tl.to(card, { x: 0, opacity: 1, duration: 0.25, ease: "power3.out" }, T(124.033));
   gsap.set(hl, { scaleX: 0, transformOrigin: "0 50%" });
-  tl.to(hl, { scaleX: 1, duration: 0.35, ease: "power3.inOut" }, T(131.2));
-  var ws = K.words($("k8"), "Money rules: in code, not in the prompt.", [130.42, 130.54, 130.66, 130.78, 130.9, 131.02, 131.14], { blur: 5, dur: 0.22 });
+  tl.to(hl, { scaleX: 1, duration: 0.3, ease: "power3.inOut" }, T(124.18));
+  tl.to(card, { opacity: 0, x: 40, filter: "blur(6px)", duration: 0.15, ease: "power1.in" }, T(124.9));
+  var ws = K.words($("k8"), "Money rules: in code, not in the prompt.", [123.65, 123.73, 123.81, 123.89, 123.97, 124.05, 124.13], { blur: 5, dur: 0.22 });
   ws[2].style.color = CL.C.green; ws[3].style.color = CL.C.green;
-  tl.to([card, $("k8")], { opacity: 0, filter: "blur(6px)", duration: 0.15, ease: "power1.in" }, T(134.05));
+  tl.to($("k8"), { opacity: 0, filter: "blur(6px)", duration: 0.15, ease: "power1.in" }, T(125.58));
   window.__timelines = window.__timelines || {};
   window.__timelines["s10code"] = tl;
 })();

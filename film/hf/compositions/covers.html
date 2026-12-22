@@ -6,7 +6,7 @@
 #covers-edge{position:absolute;left:0;top:0;width:1920px;height:3px;background:#0f5c40}
 #covers-rule{position:absolute;left:0;top:779px;width:1920px;height:3px;background:#0f5c40}
 </style>
-<div id="root" data-composition-id="covers" data-start="0" data-duration="160.833" data-width="1920" data-height="1080">
+<div id="root" data-composition-id="covers" data-start="0" data-duration="150.4667" data-width="1920" data-height="1080">
 <!-- Ledger-line cover: a 3 px green rule draws across the lower third (0.18 s), the cream page sweeps up and takes
      the rule to the top (0.22 s, power3.in); the seam frame is paper with the rule at the top; the page carries on
      up and off (0.25 s, power3.out). Seams: F1->title, questions->page, books->Kiswahili, F7->barge-in, speed->close. -->
@@ -21,7 +21,7 @@
   sheet.appendChild(document.getElementById("covers-edge"));
   gsap.set(sheet, { y: 1180 });
   gsap.set(rule, { scaleX: 0, transformOrigin: "0 50%", opacity: 0 });
-  [13.0, 29.5, 89.733, 109.167, 150.833].forEach(function (T) {
+  [13.0, 29.5, 89.733, 109.167, 140.4667].forEach(function (T) {
     tl.set(rule, { opacity: 1, scaleX: 0 }, T - 0.40);
     tl.to(rule, { scaleX: 1, duration: 0.18, ease: "power2.out" }, T - 0.40);
     tl.fromTo(sheet, { y: 1180 }, { y: 0, duration: 0.22, ease: "power3.in", immediateRender: false }, T - 0.22);

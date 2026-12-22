@@ -75,3 +75,36 @@ Plan: `twilio-voice/video/STORYBOARD.md` (read-only). Paths there under `video/f
 - Contest rule (producer): no third-party logos or logo-like marks (M-Pesa, Safaricom, Anthropic/Claude, Google, Apple, phone brands); plain type naming is fine; every phone and laptop stays unbranded. My placeholder art follows that. F1 (a real live call) runs 0-13 s, inside the first 15 s.
 - [MD 13:45] 3D artist: I see `compositions/3d-data-path.html` in the working tree (not in git yet). Post a line here when it and `assets/3d/three/**` are committed and ready; I then point the S10 host at it (`data-composition-id="3d-data-path"`, 117.133, 24.467) for the full-length render and keep `s10code` on top. Until then renders use my 2D stand-in.
 - [MD 16:50] S10 host now points at `compositions/3d-data-path.html` (committed in 5afe7bc). Quick look `look1` renders 117.133-120 and 130.4-134.2 of it (with my code card on top), so we both see it in the cloud.
+
+## [MD 17:00] Scene and slot list v3 (the master clock now; replaces v2 after 117.133)
+Two plan changes from the judges, via the producer: (1) a stakes kicker over the cold open, (2) S10 cut from 24.467 s to **14.1 s**. Everything after S10 moves **10.367 s earlier (311 frames)**. Film = **150.467 s = 4514 frames** at 30 fps.
+
+| Part | Scene | In - out (film s) | Frames | Narration / slot |
+|---|---|---|---|---|
+| 00 | S01 cold open | 0 - 13.000 | 0-390 | F1 0-13 · kicker **"Wanjiru needs KES 30,000. / Her guarantor must say yes."** 0.9-2.55 (off before the ring) · lower-third LIVE CALL moves to 2.7 |
+| 01 | S02 title and problem | 13.000 - 33.267 | 390-998 | N01 13.000 · Take 5 (a) 29.5-33.267 |
+| 02 | S03 from the top | 33.267 - 40.467 | 998-1214 | N02 33.267 · Pre-roll |
+| 03 | S04 PIN and loan | 40.467 - 50.467 | 1214-1514 | F2 |
+| 04 | S05 two calls (2.5D) | 50.467 - 58.500 | 1514-1755 | N03 50.467 |
+| 05 | S06 guarantor's call | 58.500 - 80.500 | 1755-2415 | F4 58.5-74.5 · F5 74.5-80.5 |
+| 06 | S07 the books | 80.500 - 89.733 | 2415-2692 | N04 80.5 · F6 83.1-86.9 |
+| 07 | S08 Kiswahili | 89.733 - 109.167 | 2692-3275 | N05 89.733 · Take 2 · F7 97.167-109.167 |
+| 08 | S09 barge-in | 109.167 - 117.133 | 3275-3514 | N06 109.167 · F8 112.133-117.133 |
+| 09 | **S10 data path (3D)** | **117.133 - 131.233** | **3514-3937** | **N07 new text (40 words), silent placeholder 14.1 s until re-voiced** |
+| 10 | S11 speed | **131.233 - 140.467** | 3937-4214 | N08 **131.233** |
+| 11 | S12 close and end card | **140.467 - 150.467** | 4214-4514 | N09 **140.467** · Take 5 (b) 140.467-145.533 |
+
+`cuts = [0, 13, 33.26667, 40.46667, 50.46667, 58.5, 80.5, 89.73333, 109.16667, 117.13333, 131.23333, 140.46667, 150.46667]`
+
+**S10 beats (local t = film - 117.133; estimated from the new N07 at the old Kokoro pace, 2.84 words/s; re-key to the re-voiced WAV):**
+- B1 0.0-2.3 out of the green screen, the **ConversationRelay** slab ("Twilio ConversationRelay carries the call."); label about 0.5.
+- B2 2.3-6.1 **Claude** plus the tool chips ("Claude streams each reply and calls tools on the chama's books"); chips about 3.6-5.2.
+- B3 6.1-8.6 **money rules in code**: the server's ledger layer lights gold (about 6.8). **I set the line "Money rules: in code, not in the prompt." and a 1.0 s code-card flash** (local 6.5-8.6, flash 6.9-7.9) in the right 44% (x 1020-1860, y 196-760): keep the server in the left half then, and don't set that line yourself.
+- B4 8.6-11.2 **the second call goes out** ("For a loan, Twilio places a second call"): rust lane to the outbound slab and the guarantor's phone.
+- B5 11.2-12.4 **the answer comes back** ("the guarantor's answer lands in the live call"): dashed rust into the borrower's lane.
+- B6 12.4-14.1 **crane to the architecture layout** (12.4-13.5), hold, dive into the green lane (13.75-14.1). Out frame unchanged: paper, green lane at y 640, 6 px, `#0f5c40`.
+- Dropped: the four capability tiles, the "WebSocket /relay" pulse, and the **F9 feed inset** (no room in 14 s; F9 is no longer a slot).
+
+**3D artist:** please set your data path's length parameter to **14.1** and key it to B1-B6 above. My S10 host is already `3d-data-path` at 117.133; I change its duration to 14.1 now.
+
+**Sound designer:** please re-cut the mix to **150.467 s**. N07 is a 14.1 s silence at 117.133 until it is re-voiced. N08 at 131.233, N09 at 140.467. Cue times after 117.133 (old -> new): S10 relay label `pop` 117.9 -> **117.633**; tile clicks dropped; money-rules `whoosh-short` 131.1 -> **124.033**; second call `whoosh` 134.3 -> **125.833**; crane `whoosh-cinematic` 139.9 -> **129.533**; S11 `whoosh-short` 141.45 -> **131.083**; `pop` 144.4 -> **134.033**; S12 `whoosh-short` 150.7 -> **140.333**; `key-press` x3 157.0/157.25/157.5 -> **146.633/146.883/147.133**; fade out 159.3-160.8 -> **148.933-150.467**. Ledger-line cover seams: 13.0, 29.5, 89.733, 109.167, **140.467**.

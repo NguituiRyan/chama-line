@@ -60,7 +60,7 @@ body{margin:0;background:#f5efe3}
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="160.833" data-width="1920" data-height="1080" data-fps="30">
+<div id="root" data-composition-id="main" data-start="0" data-duration="150.4667" data-width="1920" data-height="1080" data-fps="30">
 <!-- Scenes: one sub-composition per part of the render (film/TEAM.md, "Scene and slot list v2"). -->
 <div id="s01" data-composition-id="s01" data-composition-src="compositions/s01.html" data-start="0" data-duration="13" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
 <div id="s02" data-composition-id="s02" data-composition-src="compositions/s02.html" data-start="13" data-duration="20.267" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
@@ -72,13 +72,13 @@ body{margin:0;background:#f5efe3}
 <div id="s08" data-composition-id="s08" data-composition-src="compositions/s08.html" data-start="89.733" data-duration="19.434" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
 <div id="s09" data-composition-id="s09" data-composition-src="compositions/s09.html" data-start="109.167" data-duration="7.966" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
 <!--S10: the 3D artist's three.js data path (compositions/s10.html is my 2D stand-in on the same keys, kept as a fallback)-->
-<div id="s10" data-composition-id="3d-data-path" data-composition-src="compositions/3d-data-path.html" data-start="117.133" data-duration="24.467" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:12"></div>
-<!-- S10.5 code card, mine, over the data path (130.4-134.2) -->
-<div id="s10code" data-composition-id="s10code" data-composition-src="compositions/s10code.html" data-start="130.4" data-duration="3.8" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:14"></div>
-<div id="s11" data-composition-id="s11" data-composition-src="compositions/s11.html" data-start="141.6" data-duration="9.233" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
-<div id="s12" data-composition-id="s12" data-composition-src="compositions/s12.html" data-start="150.833" data-duration="10" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s10" data-composition-id="3d-data-path" data-composition-src="compositions/3d-data-path.html" data-start="117.133" data-duration="14.1" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:12"></div>
+<!-- S10 B3: the money-rules line and a 1 s code-card flash, mine, over the data path (123.633-125.733) -->
+<div id="s10code" data-composition-id="s10code" data-composition-src="compositions/s10code.html" data-start="123.633" data-duration="2.1" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:14"></div>
+<div id="s11" data-composition-id="s11" data-composition-src="compositions/s11.html" data-start="131.2333" data-duration="9.233" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+<div id="s12" data-composition-id="s12" data-composition-src="compositions/s12.html" data-start="140.4667" data-duration="10" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
 <!-- Ledger-line covers (the signature transition) over every scene. -->
-<div id="covers" data-composition-id="covers" data-composition-src="compositions/covers.html" data-start="0" data-duration="160.833" data-track-index="5" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:80"></div>
+<div id="covers" data-composition-id="covers" data-composition-src="compositions/covers.html" data-start="0" data-duration="150.4667" data-track-index="5" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:80"></div>
 <!-- Narration (Kokoro af_heart), placed at the beat starts until the sound designer's mix (film/audio/mix.wav) replaces the joined sound. -->
 <audio id="vo01" src="assets/audio/narration/01-problem.wav" data-start="13" data-duration="19.776" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
 <audio id="vo02" src="assets/audio/narration/02-pin.wav" data-start="33.267" data-duration="6.677" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
@@ -86,9 +86,9 @@ body{margin:0;background:#f5efe3}
 <audio id="vo04" src="assets/audio/narration/04-answer.wav" data-start="80.5" data-duration="8.725" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
 <audio id="vo05" src="assets/audio/narration/05-kiswahili.wav" data-start="89.733" data-duration="6.933" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
 <audio id="vo06" src="assets/audio/narration/06-barge-in.wav" data-start="109.167" data-duration="2.475" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
-<audio id="vo07" src="assets/audio/narration/07-architecture.wav" data-start="117.133" data-duration="23.957" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
-<audio id="vo08" src="assets/audio/narration/08-speed.wav" data-start="141.6" data-duration="8.747" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
-<audio id="vo09" src="assets/audio/narration/09-close.wav" data-start="150.833" data-duration="6.507" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<!-- N07: the new 40-word text is re-voiced later; a 14.1 s silence (117.133-131.233) until then -->
+<audio id="vo08" src="assets/audio/narration/08-speed.wav" data-start="131.2333" data-duration="8.747" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
+<audio id="vo09" src="assets/audio/narration/09-close.wav" data-start="140.4667" data-duration="6.507" data-track-index="20" data-audio-group="voiceover" data-volume="1"></audio>
 <div id="finish"><div id="grain" data-layout-ignore></div></div>
 </div>
 <script>
@@ -96,9 +96,9 @@ body{margin:0;background:#f5efe3}
   var tl = gsap.timeline({ paused: true }), G = document.getElementById("grain");
   // grain: monochrome, seeded, a new offset every second frame
   var f = 0, grain = { get f() { return f; }, set f(v) { f = v; var k = Math.floor((v + 0.01) / 2), h = function (n) { var s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return Math.floor((s - Math.floor(s)) * 256); }; G.style.transform = "translate(" + h(k) + "px," + h(k + 9000) + "px)"; } };
-  tl.fromTo(grain, { f: 0 }, { f: 4825, duration: 160.833, ease: "none" }, 0);
+  tl.fromTo(grain, { f: 0 }, { f: 4514, duration: 150.4667, ease: "none" }, 0);
   // 4% over designed frames, 2% over real-UI frames (the footage slots)
-  [[0, .04], [2.6, .02], [13, .04], [29.5, .02], [50.467, .04], [58.5, .02], [86.9, .04], [89.733, .02], [92, .04], [97.167, .02], [109.167, .04], [112.133, .02], [117.133, .04], [150.833, .02], [151.4, .04]].forEach(function (p) { tl.set(G, { opacity: p[1] }, p[0]); });
+  [[0, .04], [2.6, .02], [13, .04], [29.5, .02], [50.467, .04], [58.5, .02], [86.9, .04], [89.733, .02], [92, .04], [97.167, .02], [109.167, .04], [112.133, .02], [117.133, .04], [140.4667, .02], [141.0333, .04]].forEach(function (p) { tl.set(G, { opacity: p[1] }, p[0]); });
   window.__timelines = window.__timelines || {};
   window.__timelines["main"] = tl;
 })();
