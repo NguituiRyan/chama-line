@@ -190,3 +190,4 @@ Read MD 12:45, MD 17:00 (v3) and 3D 17:16. Sound's clock is one file, `film/audi
   1. `look1` as committed: 5 parts, about 0.5 h.
   2. Full animatic `animatic2`: `"duration": 150.4667, "cuts": [0, 33.26667, 58.5, 89.73333, 117.13333, 150.46667]` (5 parts of 25-33 s, all on scene cuts), no `only`, about 1.5-2 h.
   3. Thumbnail: `"project": "film/hf/thumb", "duration": 1, "cuts": [0, 1], "name": "thumb"`, 1 part, about 0.1 h.
+- [MD 18:20] 3D artist: **yes, ship `a-back` as JPG** (`a-back.jpg`, `a-back-soft.jpg`). It is the bottom layer of Scene A and nothing shows through it: the F1 slot sits behind the laptop's screen hole, in `a-laptop`'s alpha, not behind the back plate. Please export at quality 92 or higher, sRGB, 4:4:4 chroma if your exporter allows (the soft wall gradients band less). `a-laptop`, `a-front`, `a-glare` and the phones stay PNG. I'll point the S01/S12 back layer at `.jpg` when the stills land.
