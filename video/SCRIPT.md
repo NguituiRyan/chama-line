@@ -20,7 +20,7 @@ The two entries' films must not look alike. This one is the brisk, practical one
 | World | A desk in morning window light. 3D scenes (Blender, three.js) share that light and the same ledger paper as the 2D cards. Real screens are never graded. |
 | Motion | Ledger-line covers between beats, match cuts between the 3D illustrations and the real screen, hard cuts on speech, and a rust line whenever the second call branches off. No dissolves. |
 | Pace | Brisk. Narration is about 57 % of the runtime, and lines follow each other closely. |
-| Captions | Burned in for **all** call speech: Inter 34 px on a scrim sized to the text, green for the borrower's call, rust for the guarantor's. Kiswahili gets an English line underneath in italics. Transcribe every caption from the recording (the page's Live call feed has the exact words). |
+| Captions | Burned in for **all** call speech: Inter 34 px on a scrim sized to the text, green for the borrower's call, rust for the guarantor's. Kiswahili gets its English translation on a lighter line underneath. Transcribe every caption from the recording (the page's Live call feed has the exact words). |
 | Sound | A light music bed (generated locally) under the narration only. It drops out completely under every real call, so the call is all you hear. The ringtone is real. A few quiet sound effects on visible actions, never under speech. |
 | Labels | Every call slot carries a lower-third saying what it is, e.g. **Live call · Chama Line demo page · Twilio Voice SDK**. Browser calls are never called "phone calls". 3D scenes carry an *Illustration* tag. |
 

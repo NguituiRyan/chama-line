@@ -107,7 +107,7 @@ Do this only if the budget allows. An outbound call to a +254 mobile costs about
 
 ### Take 5: screen-only cutaways, no call audio needed (5 min)
 - 6 s, slow scroll from the hero ("Call your chama. Kwa Kiingereza au Kiswahili.") down to the facts row (**Any phone**). Used under narration 01.
-- 8 s, a still hold on the hero headline with no pointer. Used at the close, and as the screen texture of the 3D desk shot.
+- 8 s, a still hold on the hero headline with no pointer. Used at the close, playing inside the screen of the 3D desk shot.
 
 ## 4. After recording (15 min)
 
