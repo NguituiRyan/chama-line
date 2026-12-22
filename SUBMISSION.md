@@ -11,7 +11,7 @@ This is the Devpost text draft. The ⟨placeholders⟩ (live URL, phone number, 
 **Elevator pitch (≤200 chars):**
 A bilingual voice treasurer for Kenyan savings groups: check balances, log M-Pesa contributions and request loans by phone, while it calls your guarantor mid-call for a yes.
 
-**Entrant:** Ryan Nguitui, entering **as an individual** (decided Mon 21 Dec 2026), not as Rytrix Technologies Ltd and not as a team. Ryan registers and submits from his own Devpost account, with no teammates added. "Built by Rytrix" stays as a footer credit only; the rules allow it.
+**Entrant:** Ryan Nguitui, as an individual. "Built by Rytrix" is the footer credit only.
 
 **Try it out (links):**
 - Live demo: ⟨live URL, e.g. https://chamaline-xxxx.azurewebsites.net⟩

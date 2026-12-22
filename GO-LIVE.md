@@ -8,11 +8,36 @@ Everything else is already built and tested offline (`npm test`), with the real 
 **Who:** **Ryan** for anything in the Twilio Console, Azure sign-in, money or Devpost. **Claude** for commands, settings, checks and edits, run in a session with Ryan present.
 **Total:** about 4 to 5 hours, best split over two days (steps 1–7, then 8–10).
 
+## Ryan's part, in full (the rest is Claude's)
+
+One Twilio account serves both of Ryan's entries (Chama Line and Babu Kobe), so steps 1–3 and the API key are done once.
+
+1. **Upgrade** (Console banner → Upgrade → payment details → Redeem promo code). Switch Auto-recharge off. Nothing is charged beyond the code.
+2. **Accept the AI/ML addendum**: Voice → Settings → Privacy & Security → Save. (Step 1 below.)
+3. **Geo permissions**: Voice → Settings → Geo permissions → tick Kenya. (Step 2.)
+4. **Buy one US local number** with Voice ($1.15 a month, from the credit). (Step 2.)
+5. **Create an API key**: Account → API keys & tokens → Create API key, type Standard. (Step 3.)
+6. **Paste five values into `twilio-voice/.env`**, never into a chat:
+
+   | Variable | From |
+   |---|---|
+   | `TWILIO_ACCOUNT_SID` | Console home → Account Info (`AC…`) |
+   | `TWILIO_AUTH_TOKEN` | Console home → Account Info |
+   | `TWILIO_API_KEY_SID` | the API key (`SK…`) |
+   | `TWILIO_API_KEY_SECRET` | the API key's secret (shown once) |
+   | `TWILIO_PHONE_NUMBER` | the number (`+1…`) |
+
+7. **Azure**: activate Azure for Students with a student email (no card), then run `az login` when Claude asks. (Step 5.)
+8. **Make the test calls** in step 6 and **record the takes** in step 8.
+9. **Paste into Devpost and submit** (step 10).
+
+**Costs:** the number $1.15 a month; browser or US calls about $0.08 a minute (ConversationRelay is $0.07 of it); "Call me" to a Kenyan mobile about $0.46 a minute, rounded up per minute; Azure B1 about $13 a month of student credit, shared with Babu Kobe. The $25 code covers about 300 browser-test minutes.
+
 | # | Step | Who | Time |
 |---|---|---|---|
 | 1 | Accept the AI/ML addendum | Ryan | 2 min |
 | 2 | Buy the number; allow Kenya calls | Ryan | 10 min |
-| 3 | API key, TwiML App, number webhooks | Ryan (Claude dictates) | 15 min |
+| 3 | API key (Ryan); TwiML App and number webhooks (Claude, through the Twilio API) | Ryan, Claude | 15 min |
 | 4 | Set the env vars | Claude (Ryan pastes the secrets) | 10 min |
 | 5 | Deploy | Claude (Ryan signs in to Azure) | 20 min |
 | 6 | Live test checklist | Ryan calls, Claude watches the logs | 45 min |
@@ -27,7 +52,7 @@ Everything else is already built and tested offline (`npm test`), with the real 
 
 ConversationRelay refuses calls until this is accepted.
 
-- Twilio Console → **Voice → Settings → General** → **Predictive and Generative AI/ML Features Addendum** → turn it on and accept.
+- Twilio Console → **Voice → Settings → Privacy & Security** → **Predictive and Generative AI/ML Features Addendum** → accept → **Save**. (In the legacy Console it is under Voice → Settings → General.) Without it, calls fail with error 95250.
 - Done when the setting shows as enabled. ConversationRelay costs about USD 0.07 a minute on top of the call itself.
 
 ## 2. Buy the number and allow Kenya (Ryan, 10 min)
@@ -36,7 +61,9 @@ ConversationRelay refuses calls until this is accepted.
 - Console → **Voice → Settings → Geo permissions**: tick **Kenya**, plus the United States/Canada and the United Kingdom. "Call me", reminder calls and guarantor calls to +254 phones fail without this.
 - Console → **Billing**: set a low-balance alert (e.g. USD 5) to Ryan's email.
 
-## 3. API key, TwiML App and webhooks (Ryan, Claude dictates; 15 min)
+## 3. API key, TwiML App and webhooks (Ryan: the key; Claude: the rest; 15 min)
+
+Ryan creates the API key (item 1) and pastes the values into `.env`. Claude then creates the TwiML App and sets the number's webhooks (items 2–3) through the Twilio REST API with those credentials; the Console clicks below are the manual fallback.
 
 Use the host name from step 5 (`https://chamaline-<suffix>.azurewebsites.net`). Do step 5's `az webapp create` first if it doesn't exist yet. Every URL below uses **HTTP POST**.
 
@@ -83,13 +110,15 @@ Every line must say PASS. The check covers:
 
 Claude runs `az webapp log tail …` throughout. Do these in order, and press **Reset my demo chama** between them. Note anything odd with the time it happened.
 
+**If every call fails right after it connects, in English too:** every TwiML response carries both language blocks, so a Kiswahili voice Twilio rejects breaks all calls. Set `VOICE_SW` to the English voice ID without `-v4`, retest, and then choose a valid Kiswahili voice in step 7.
+
 - [ ] **Browser call.** On the demo page, pick Wanjiru and press **Call Chama Line**. The welcome is heard within about 2 s. Type 1234 on the keypad, then ask "What's my balance?". The amounts match the books.
 - [ ] **Phone call.** From a mobile, dial the number. A caller ID that matches no member is asked who they are. Say "I'm Wanjiru Kamau", give PIN 1234, and get the balance.
   - Expected: **this call does not appear on the demo page.** Dialling in uses a separate demo chama tied to the caller's number. The page says so next to the number.
 - [ ] **"Call me".** Enter Ryan's +254 number and pick a member. The phone rings within about 10 s, and the call works.
   - Expected: **this call shows in full in the page's live feed** and changes the page's books. This is the way to watch a phone call live.
 - [ ] **Hold.** During a browser call as Wanjiru, press **Remind** next to Mutua, answer phone 2 and talk for more than 40 s. Phone 1 must not say "Are you still there?" while it is on hold.
-- [ ] **Guarantor call-out.** As Wanjiru, borrow 30,000 over 3 months with Akinyi as guarantor. Phone 2 on the page rings **with Akinyi's name and lines shown** (fix B1). As Akinyi, answer, give PIN 2468 and accept. Wanjiru hears "Good news…" **only after Akinyi's call has ended**, with no overlapping voices (fix B2). The loan shows *awaiting treasurer*.
+- [ ] **Guarantor call-out.** As Wanjiru, borrow 30,000 over 3 months with Akinyi as guarantor. Phone 2 on the page rings **with Akinyi's name and lines shown**. As Akinyi, answer, give PIN 2468 and accept. Wanjiru hears "Good news…" **only after Akinyi's call has ended**, with no overlapping voices. The loan shows *awaiting treasurer*.
 - [ ] **Kiswahili.** As Mutua (PIN 1357), say "Niko na arrears ngapi?". The reply comes in Kiswahili and says *shilingi elfu kumi*. Then say "Let's switch to English". The voice and recognition switch mid-call. Do the same in the other direction with Wanjiru: "Tuongee Kiswahili".
   - **Watch recognition quality.** Deepgram `nova-3-general` with `sw-KE` is unverified. If Kiswahili comes out garbled or empty in the logs (`[relay] prompt …`), try, one at a time:
     1. `LANG_SW=sw`
@@ -160,11 +189,16 @@ git grep -nE '@gmail|@yahoo|@outlook|\+2547[0-9]{8}' | grep -v 'test/\|seed.ts\|
 - The README's "Try it" links point at the live URL.
 - The YouTube description, Devpost text and video frames show no email address, real phone number or Twilio Console page with account SIDs. Blur any of these in the edit.
 - Rotate the Anthropic key if it was ever pasted anywhere public.
-- **Ryan** makes the repo public on GitHub (`NguituiRyan/chama-line`) only after this audit passes.
+- The repo is already public (`NguituiRyan/chama-line`): run this audit again before every push after go-live.
 
 ## 10. Paste into Devpost (Ryan; 30 min)
 
-Everything is drafted in **SUBMISSION.md**. Claude fills the last ⟨placeholders⟩ (live URL, number, repo URL, video link, and the measured live-line numbers from step 6), then Ryan pastes field by field:
+Everything is drafted in **SUBMISSION.md**. Before pasting, Claude:
+1. **Kiswahili:** checks the step 6 result. If recognition had to move from Deepgram to Google, it changes "Deepgram" in *How I built it*.
+2. **Timing:** adds the measured live-line timing from step 6 to *Challenges* and *What I learned*, one sentence each, using only the measured numbers.
+3. Fills the last ⟨placeholders⟩: the live URL, the number, the repo URL and the video link.
+
+Then Ryan pastes field by field:
 
 - project name, elevator pitch, Track 1;
 - About (Inspiration · What it does · How I built it · Challenges · Accomplishments · What I learned · What's next);
