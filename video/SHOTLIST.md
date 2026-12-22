@@ -1,6 +1,6 @@
 # Chama Line: shot list for the real call footage
 
-Capture this once the Twilio line is live. It feeds the footage slots in `SCRIPT.md` (slots F1 to F10). Everything here is a **real call through Twilio ConversationRelay with Claude**. If any precondition below fails, stop: footage from the simulator or the typed text box can't fill a "live call" slot.
+Capture this once the Twilio line is live. It feeds the footage slots in `SCRIPT.md` (slots F1 to F10); `STORYBOARD.md` §5 says how each slot is cut and staged. Everything here is a **real call through Twilio ConversationRelay with Claude**. If any precondition below fails, stop: footage from the simulator or the typed text box can't fill a "live call" slot.
 
 Total time: about **1 hour 15 minutes** (30 min setup, 30 min of takes, 15 min checking).
 
@@ -42,6 +42,12 @@ Total time: about **1 hour 15 minutes** (30 min setup, 30 min of takes, 15 min c
   - Mic filters: Noise Suppression (RNNoise), then a Limiter at −1 dB.
 - **Wear headphones.** Speakers leak the agent's voice back into the mic, which spoils barge-in and the audio.
 - Keep the cursor still while people talk. Move it slowly and on purpose when you click.
+- **For the film edit** (`STORYBOARD.md` §5.2):
+  - If a 1440p (or larger) monitor is available, record the browser at 2560×1440 so the edit can push in further. On a 1080p screen, punch-ins stay at 1.5× or less.
+  - Keep the scroll position the same through Takes 1–3 and note it, so callouts measured once stay in place.
+  - Hold 2 s of stillness before and after each spoken line (handles for clean cuts).
+  - At the start of the session, record 10 s of room tone and a 5 s **clean plate**: the stage idle, both phones, the feed and the header pills, with no pointer.
+  - Keep OBS tracks 2 (desktop) and 3 (mic) separate in every take: the mix and the live-line timing measurement both need them.
 
 ## 3. Takes
 
@@ -51,10 +57,10 @@ Say the lines plainly and wait for each reply to finish, except in Take 3. Dead 
 
 | # | Do or say exactly | What should happen | Used in |
 |---|---|---|---|
-| 1 | Pick **Wanjiru Kamau**. Press **Call Chama Line** on phone 1. | Greeting; it asks for her PIN. | F2 |
+| 1 | Pick **Wanjiru Kamau**. Press **Call Chama Line** on phone 1. | Greeting; it asks for her PIN. | Pre-roll (silent, under N02) |
 | 2 | Tap **1 2 3 4** on phone 1's keypad. Don't say the PIN. | It confirms who she is. Keypad tones are heard. | F2 |
-| 3 | "**What's my balance?**" | Savings, and what's due before the next meeting. | F2 |
-| 4 | "**Can I borrow thirty thousand shillings over three months?**" | It checks the rules and reads the monthly repayment. | F1 |
+| 3 | "**What's my balance?**" | Savings, and what's due before the next meeting. | — (not in the film; keeps the call natural) |
+| 4 | "**Can I borrow thirty thousand shillings over three months?**" | It checks the rules and reads the monthly repayment. | F2 |
 | 5 | "**My guarantor is Akinyi.**" If it asks you to confirm: "**Yes, please call her.**" | "I'm calling Akinyi now…" and **phone 2 starts ringing**. | **F1 (cold open)** |
 | 6 | Let phone 2 ring for **two full rings (about 4 s)**, then press **Answer** on phone 2. | Phone 1 goes on hold. Chama Line greets the guarantor. | F1, F4 |
 | 7 | As Akinyi: "**Hello?**", then when asked: "**Yes, it's me.**" | It asks for her PIN. | F4 |
@@ -63,10 +69,10 @@ Say the lines plainly and wait for each reply to finish, except in Take 3. Dead 
 | 10 | Stay silent on phone 1. | **Phone 1 hears straight away that Akinyi accepted.** | F5 |
 | 11 | "**Thank you. Goodbye.**" | It says goodbye and hangs up. | — |
 | 12 | Scroll to **The chama's books, live**. Hold 3 s on the **Loans** card ("awaiting treasurer"). Press **Approve as treasurer**. Hold 3 s on the new status. | The loan status changes. | F6 (shown silent) |
-| 13 | Scroll back to the **Live call feed**. Hold 5 s on the transcript and the tool rows (`request_loan`, `record_guarantor_decision`). | The tool calls behind the two calls, as text. | F9 (shown silent, under the architecture narration) |
+| 13 | Scroll back to the **Live call feed**. Hold 5 s on the transcript and the tool rows (`identify_member` … `request_loan`, `record_guarantor_decision`). | The tool calls behind the two calls, as text. | F9 (shown silent, as an inset in the data-path scene) |
 
 Pick the take where the ring, the answer and the hand-back are clean.
-**Don't use the feed's per-reply "first word" chips as a speed claim** in the film. The only speed figure is the local test number in scene 9.
+**Don't use the feed's per-reply "first word" chips as a speed claim** in the film. The speed card shows the README's local test numbers; a live-line row is added only if it is measured from these recordings' separate audio tracks (`STORYBOARD.md` §5.4).
 
 ### Take 2: Kiswahili, switching mid-call (fills F7). About 2 min; do 2 takes.
 
@@ -100,14 +106,15 @@ Do this only if the budget allows. An outbound call to a +254 mobile costs about
 - In the edit this plays **muted** under the closing narration, with the lower-third "A real phone: Chama Line calling a mobile". Never put audio from another call under it.
 
 ### Take 5: screen-only cutaways, no call audio needed (5 min)
-- 6 s, slow scroll from the hero ("Call your chama. Kwa Kiingereza au Kiswahili.") down to **Pick who you are**. Used under narration 01.
-- 4 s, the members table in **The chama's books, live**, with no pointer. Used under narration 01.
+- 6 s, slow scroll from the hero ("Call your chama. Kwa Kiingereza au Kiswahili.") down to the facts row (**Any phone**). Used under narration 01.
+- 8 s, a still hold on the hero headline with no pointer. Used at the close, and as the screen texture of the 3D desk shot.
 
 ## 4. After recording (15 min)
 
 1. Remux each MKV to MP4. Name them `T1-loan-take2.mp4` and so on, and keep all the takes.
 2. Note the in and out timecodes for each slot (F1–F10) in a small table in `SCRIPT.md` → *Edit log*.
-3. Write down the "first word" numbers from Take 1 step 13.
+3. Measure the live-line timing from the separate OBS tracks (`STORYBOARD.md` §5.4) and log it in `video/film/LIVE-TIMING.md`. The feed's "first word" chips are not used.
 4. Copy the Kiswahili lines from the Live call feed for the subtitles.
 5. Check `/healthz`: no backup turns in the takes you're using.
 6. Press **Reset my demo chama**, so judges don't see your test loan. (Each visitor gets their own copy anyway.)
+7. **Privacy check** before any clip goes into the public repo or a public release for cloud rendering: no personal phone number or real name visible or audible (Take 4 especially). Mask it, or keep that clip local and render its scene on this machine.
