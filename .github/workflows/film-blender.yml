@@ -1,8 +1,13 @@
 # Renders Blender scenes on GitHub's free Linux runners: every scene split over N jobs, frames joined into one clip per scene.
-# Start it by pushing a new or changed film/<name>.blender.json to the `film` branch.
+# Start it by hand only: film/tools/go.sh pushes the config, then runs `gh workflow run film-blender.yml --ref film -f configs="film/<name>.blender.json"`.
 name: film-blender
 on:
   workflow_dispatch:   # started by hand only (gh workflow run); never on a push
+    inputs:
+      configs:
+        description: "film/<name>.blender.json files to render, space-separated (empty: those changed by the last commit)"
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -18,9 +23,16 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 25 }
       - id: p
+        env:
+          CONFIGS: ${{ inputs.configs }}
         run: |
-          B="${{ github.event.before }}"; git cat-file -e "$B^{commit}" 2>/dev/null || B=HEAD~1
-          F=$(git diff --name-only --diff-filter=AM "$B" HEAD -- 'film/*.blender.json'); echo "$F"
+          F="$CONFIGS"
+          if [ -z "$F" ]; then
+            B="${{ github.event.before }}"; git cat-file -e "$B^{commit}" 2>/dev/null || B=HEAD~1
+            F=$(git diff --name-only --diff-filter=AM "$B" HEAD -- 'film/*.blender.json')
+          fi
+          for f in $F; do case "$f" in film/*.blender.json) test -f "$f" || { echo "missing $f"; exit 1; };; *) echo "not a blender config: $f"; exit 1;; esac; done
+          echo "$F"
           python3 film/tools/plan.py blender $F >> "$GITHUB_OUTPUT"
   blender:                                   # one job downloads Blender, checks it, and caches it for all the others
     needs: plan

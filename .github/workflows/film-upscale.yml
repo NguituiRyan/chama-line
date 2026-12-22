@@ -1,5 +1,5 @@
 # Sharpens real screenshots 4x with Real-ESRGAN (open weights, official release) so a camera can push into them.
-# Start it by pushing a change to film/upscale.json: {"in": "film/shots", "model": "realesr-general-x4v3"}
+# Start it by hand only (film/tools/go.sh film/upscale.json, then `gh workflow run film-upscale.yml --ref film`). Config: {"in": "film/shots", "model": "realesr-general-x4v3"}
 name: film-upscale
 on:
   workflow_dispatch:   # started by hand only (gh workflow run); never on a push

@@ -1,5 +1,5 @@
 # Renders a HyperFrames film on GitHub's free Linux runners: N parallel time ranges, then one joined 1080p file.
-# Start it by pushing a change to film/hf.render.json on the `film` branch (or by workflow_dispatch if this file is on the default branch).
+# Start it by hand only: film/tools/go.sh pushes film/hf.render.json, then runs `gh workflow run film-hyperframes.yml --ref film`.
 name: film-hyperframes
 on:
   workflow_dispatch:   # started by hand only (gh workflow run); never on a push
