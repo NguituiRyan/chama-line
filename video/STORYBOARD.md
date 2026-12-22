@@ -538,17 +538,13 @@ The ⟨placeholders⟩ are filled at go-live (`GO-LIVE.md`). If F10 is used, it 
 
 ### 7.1 Music bed
 
-- **Source:** **MusicGen small (`facebook/musicgen-small`), run locally.** The model is already in the local Hugging Face cache, so nothing is downloaded, and `torch` and `transformers` are installed for Python 3.12.
-- **Script:** `video/sound/music.py`, seeded so reruns match, using the same pattern as an earlier local film.
-- **Prompt:** *"bright fingerpicked acoustic guitar ostinato in a benga-inspired rhythm, light marimba, soft shaker and hand claps, warm and practical, daytime, uncluttered, 108 bpm, major key, no vocals"*.
-- **Takes:** three seeds (3, 7, 11) at 30 s each (`max_new_tokens` 1500).
-- **Picking one:** choose the seed with the cleanest 8-bar section. Loop that section with 50 ms crossfades at bar lines (1 bar = 2.222 s), and make a *sparse* stem (guitar only) by generating a fourth take with "solo fingerpicked acoustic guitar, 108 bpm" on the same seed.
-- **Format:** upsample 32 kHz → 48 kHz, high-pass at 60 Hz.
-- **Cost:** about 10–20 min of CPU in total, about 2 GB RAM. Run it only with more than 3 GB free, never alongside another heavy job.
-- **Licence:** the MusicGen *model weights* are released under **CC-BY-NC 4.0**. The film is a non-commercial hackathon demo, and the credit line reads *Music: generated locally with MusicGen small (Meta)*. **This needs Ryan's decision** (§11). Fallbacks:
-  - a CC0 music track from Openverse (needs Ryan's yes to download);
-  - the HeyGen music catalogue, which needs a free sign-in;
-  - no bed (the film would then be "never music only" and narration-led, which is acceptable but weaker).
+- **Plan A (default): an original bed made by our own script,** `video/sound/make_bed.py` (numpy and scipy, already installed; seed fixed, so reruns match). No model, no download, no licence question: the music is ours.
+  - **Instruments, all synthesised:** fingerpicked guitar (Karplus–Strong plucked strings, two detuned voices), a light marimba (modal synthesis, 4 partials), a soft shaker (filtered noise bursts) and sparse hand claps.
+  - **Feel:** a benga-inspired ostinato at 108 bpm in a major key, warm and practical, daytime, uncluttered, no vocals. 8-bar loop with variations every 8 bars, plus a *sparse* stem (guitar only) for under the call audio.
+  - **Finish:** a short convolution room reverb built in the script, high-pass at 60 Hz, 48 kHz WAV.
+  - **Cost:** a few minutes of CPU, well under 1 GB of memory.
+- **Plan B (needs Ryan's yes, and the download):** a CC0 or "no attribution required" track (Openverse or the YouTube Audio Library), brisk acoustic, around 108 bpm.
+- **Plan C (needs Ryan's yes: a licence question):** MusicGen small (`facebook/musicgen-small`) is already in the local model cache. Its model weights are licensed CC-BY-NC 4.0 (non-commercial), so it is not used unless Ryan decides it fits. Prompt if used: *"bright fingerpicked acoustic guitar ostinato in a benga-inspired rhythm, light marimba, soft shaker and hand claps, warm and practical, daytime, uncluttered, 108 bpm, major key, no vocals"*, seeds 3, 7, 11.
 - **Not like the other film:** brisk 108 BPM daylight guitar, not slow warm pads.
 
 ### 7.2 Music states and ducking
@@ -671,7 +667,7 @@ Each role is a separate agent with its own files. No two roles edit the same fil
 | **Director** | top (Opus class) | `video/STORYBOARD.md`, `video/SCRIPT.md`, `video/SHOTLIST.md`, `video/narration/*.txt` + `timing.md`, `video/film/frame.md` (the look tokens from §1 as a design spec), `video/film/boards/` (the storyboard stills page), `video/film/LIVE-TIMING.md`, the honesty checklist (§10). Signs off each round. |
 | **3D artist** | top or mid | `video/3d/blender/**` (scene builders `scene_a_desk.py`, `scene_b_branch.py`, `stills.py`, `lib_materials.py`, `render.py`, README), `video/film/compositions/s10-data-path.html`, `video/film/assets/three/**`, `video/film/assets/3d/bB-anchors.json` |
 | **Motion designer** | top or mid | `video/film/index.html`, `hyperframes.json`, `package.json`/lock, `compositions/s01…s09, s11, s12` (all except s10 and audio), `compositions/components/**` (ledger-line cover, focus lift, tracked callout, lower-third, caption line), `assets/coords/**`, `assets/captions/**`, `scripts/fetch-inputs.mjs`, `scripts/join.mjs`, `scripts/contact-sheet.mjs`, and later `.github/workflows/render-film.yml` |
-| **Sound designer** | mid (Sonnet class) | `video/sound/**` (`music.py`, prompts, seeds, `MIX.md`), `video/film/compositions/audio-mix.html` (all `<audio>`, groups, carve, the master chain), `video/film/assets/audio/**`, `video/film/subtitles/*.srt`, `video/film/CREDITS.md`, `scripts/copy-sfx.mjs` |
+| **Sound designer** | mid (Sonnet class) | `video/sound/**` (`make_bed.py`, seeds, `MIX.md`), `video/film/compositions/audio-mix.html` (all `<audio>`, groups, carve, the master chain), `video/film/assets/audio/**`, `video/film/subtitles/*.srt`, `video/film/CREDITS.md`, `scripts/copy-sfx.mjs` |
 | **Mechanical helper** | small (Haiku class) | no source files. It runs the jobs it is given and writes only their outputs: trims and track extraction from the OBS takes, `transcribe` runs, `locate.mjs` coordinate passes (written into the motion designer's `assets/coords/` on request), contact sheets, release-asset uploads, loudness reports. |
 | **Critic** | top; a fresh agent that has **never seen the film's files** | `video/film/critique/round-N.md` only |
 
@@ -691,7 +687,7 @@ Each role is a separate agent with its own files. No two roles edit the same fil
 
 ### 9.3 Order of work
 
-**Building starts Wed 23 Dec 09:30 at the earliest.** On this laptop, run one heavy job at a time and only with at least 1.5 GB free (MusicGen needs at least 3 GB). Close browsers and servers after use.
+**Building starts Wed 23 Dec 09:30 at the earliest.** On this laptop, run one heavy job at a time and only with at least 1.5 GB free. Close browsers and servers after use.
 
 **Before the line is live** (from 23 Dec):
 
@@ -702,7 +698,7 @@ Each role is a separate agent with its own files. No two roles edit the same fil
 | 3 | Scene C (three.js data path) with labels and narration-keyed camera | 3D artist | 4 h |
 | 4 | Scaffold `video/film/` (HyperFrames pinned to one version); components: ledger-line cover, focus lift, tracked callout, lower-third, caption line | Motion | 4 h |
 | 5 | Designed scenes that need no footage: S02.1–S02.3, S05 overlays, S09.1, S10 overlays and code card, S11, the S12 end card; S08.2–S08.3 type | Motion | 5 h |
-| 6 | MusicGen bed and sparse stem; `audio-mix.html` with the narration, bed, carve and sound effects | Sound | 3 h (about 20 min of compute) |
+| 6 | Our own music bed and sparse stem (`make_bed.py`); `audio-mix.html` with the narration, bed, carve and sound effects | Sound | 3 h (about 20 min of compute) |
 | 7 | **Animatic v2**: every scene with designed FOOTAGE SLOT plates (same size and timing, never shipped); a draft render in the cloud at 720p | Motion | about 30–40 min wall |
 | 8 | Contact sheet v2; optional critic round 0 on design only | Mechanical, critic | 1 h |
 
@@ -828,7 +824,7 @@ That is about 3–3.5 h in all.
 
 ## 11. Decisions and downloads that need Ryan
 
-1. **Music licence:** use MusicGen small (local, already on disk, CC-BY-NC 4.0 model weights) for a non-commercial hackathon demo, or pick a fallback (§7.1)? Building can go ahead with MusicGen and swap the bed later without touching any picture.
+1. **Music:** the default bed is made by our own script (§7.1, plan A), so nothing needs a yes. A CC0 track (plan B) or MusicGen, whose weights are non-commercial (plan C), only with Ryan's yes. The bed can be swapped later without touching any picture.
 2. **Optional downloads** (each needs Ryan's yes): three.js 0.181.2 vendored (MIT, about 1.3 MB); CC0 pen and buzz foley (about 200 KB each); Fraunces (OFL, about 300 KB). The film works without all three; three.js can also load from a CDN at render time.
 3. **F10** (a real handset via **Call me**) costs about USD 0.46 a minute to a +254 number. It is optional.
 4. **Recording on a 1440p monitor** if one is available (sharper punch-ins).
