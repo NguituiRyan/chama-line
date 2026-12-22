@@ -102,6 +102,9 @@ export class RelaySession implements SessionApi {
   /** The last silence check found the call on hold. */
   private wasHeld = false;
   private endTimer: NodeJS.Timeout | null = null;
+  /** Words the caller said while on hold (see onHold), and the timer watching for the hold to end. */
+  private heldWords: string[] = [];
+  private holdTimer: NodeJS.Timeout | null = null;
   private readonly idle: IdleOptions;
   private afterCallFns: Array<() => void> = [];
 
@@ -116,7 +119,7 @@ export class RelaySession implements SessionApi {
 
   /** Timers this call still holds (for leak tests). */
   get timersPending(): number {
-    return [this.dtmfTimer, this.idleTimer, this.endTimer].filter(Boolean).length;
+    return [this.dtmfTimer, this.idleTimer, this.endTimer, this.holdTimer].filter(Boolean).length;
   }
 
   // ------------------------------------------------------------------ inbound
@@ -142,6 +145,7 @@ export class RelaySession implements SessionApi {
         this.callerActive();
         const said = text.length > MAX_PROMPT_CHARS ? `${text.slice(0, MAX_PROMPT_CHARS)} [the rest of this very long turn was cut off]` : text;
         this.emit({ type: "transcript", callId: this.ctx.callId, speaker: "caller", text: said, lang: msg.lang });
+        if (this.onHold()) return this.deferWhileHeld(said);
         this.promptAt = performance.now();
         this.pending.push({ type: "text", text: said });
         return void this.kick(true);
@@ -159,7 +163,8 @@ export class RelaySession implements SessionApi {
         return;
       }
       case "dtmf": {
-        if (this.ctx.endRequested || !/^[0-9*#]$/.test(msg.digit)) return;
+        // Keys pressed on hold (see onHold) are ignored: there is nothing to type while phone 2 is in a call.
+        if (this.ctx.endRequested || !/^[0-9*#]$/.test(msg.digit) || this.onHold()) return;
         // Keys pressed over the voice stop it (interruptible="any"); stop the reply being written too.
         if (!this.dtmf && (this.running || this.speechEndsAt > performance.now())) {
           this.notes.push({ type: "text", text: "[The caller started pressing keys while you were speaking, so your voice stopped.]" });
@@ -252,8 +257,48 @@ export class RelaySession implements SessionApi {
   injectEvent(text: string) {
     if (this.ended || !this.ctx || this.ctx.endRequested) return;
     this.ctx.awaitingGuarantorSince = undefined;
+    // Words said on hold go with the news, so the caller gets one reply, not two.
+    const held = this.takeHeldWords();
+    if (held) this.notes.push(held);
     this.pending.push({ type: "text", text: `<system_event>${text}</system_event>` });
     void this.kick(false);
+  }
+
+  /**
+   * True while a newer call on this call's demo page is live: phone 2 is in a guarantor or
+   * reminder call, so this caller is on hold. The page holds its own browser and simulated
+   * phones (their audio stops). A "Call me" call to a real mobile can't be held by the page,
+   * so the server holds it: nothing is said over the other call, words the caller says wait
+   * (deferWhileHeld), keys are ignored, and the silence timer waits (onIdle).
+   */
+  private onHold(): boolean {
+    return registry.heldByNewerCall(this.ctx.callId);
+  }
+
+  /** Keeps words said on hold until the hold ends; they are answered then, or go with the news that ends it. */
+  private deferWhileHeld(said: string) {
+    this.heldWords.push(said);
+    if (this.holdTimer) return;
+    const check = () => {
+      this.holdTimer = null;
+      if (this.ended) return;
+      if (this.onHold()) {
+        this.holdTimer = setTimeout(check, HOLD_CHECK_MS);
+        return;
+      }
+      const held = this.takeHeldWords();
+      if (!held) return; // they went out with the guarantor's news
+      this.promptAt = performance.now();
+      this.pending.push(held);
+      void this.kick(false);
+    };
+    this.holdTimer = setTimeout(check, HOLD_CHECK_MS);
+  }
+
+  private takeHeldWords(): ContentBlockParam | null {
+    if (!this.heldWords.length) return null;
+    const words = this.heldWords.splice(0).map((w) => `"${w}"`).join(", then ");
+    return { type: "text", text: `[While this call was on hold for the call on the other phone, the caller said: ${words}]` };
   }
 
   setLanguage(lang: Lang) {
@@ -268,8 +313,8 @@ export class RelaySession implements SessionApi {
     if (this.ended) return;
     this.ended = true;
     this.abortTurn();
-    for (const t of [this.dtmfTimer, this.idleTimer, this.endTimer]) if (t) clearTimeout(t);
-    this.dtmfTimer = this.idleTimer = this.endTimer = null;
+    for (const t of [this.dtmfTimer, this.idleTimer, this.endTimer, this.holdTimer]) if (t) clearTimeout(t);
+    this.dtmfTimer = this.idleTimer = this.endTimer = this.holdTimer = null;
     if (this.ctx) {
       registry.remove(this.ctx.callId);
       for (const fn of this.afterCallFns.splice(0)) fn();

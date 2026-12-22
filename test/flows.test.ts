@@ -28,7 +28,7 @@ class RecordingTelephony extends Telephony {
 
 const toolResultText = (msgs: MessageParam[]) => JSON.stringify(blocks(msgs.at(-1)!).filter((b) => b.type === "tool_result"));
 
-test("the guarantor's answer reaches the borrower only after the guarantor's call has ended (B2)", async () => {
+test("the guarantor's answer reaches the borrower only after the guarantor's call has ended", async () => {
   const telephony = new RecordingTelephony();
   const borrowerLlm = new ScriptLlm([verify("1234"), { text: "Thanks Wanjiru." }, loanStep, { text: "I'm calling Akinyi now, please hold." }, { text: "Good news, Akinyi said yes." }]);
   const borrower = startCall({ llm: borrowerLlm, telephony, params: { memberId: "wanjiru" } });
@@ -66,7 +66,7 @@ test("the guarantor's answer reaches the borrower only after the guarantor's cal
   borrower.session.close();
 });
 
-test("a phone caller with nowhere to ring the guarantor gets an honest answer and no stuck loan (B7)", async () => {
+test("a phone caller with nowhere to ring the guarantor gets an honest answer and no stuck loan", async () => {
   const telephony = new RecordingTelephony();
   const llm = new ScriptLlm([verify("1234"), { text: "Hi Wanjiru." }, loanStep, { text: "I can't phone Akinyi from this line." }, loanStep, { text: "Still can't, sorry." }]);
   const c = startCall({ llm, telephony, from: "+254700000101", channel: "phone", params: { route: "" } });
@@ -84,7 +84,7 @@ test("a phone caller with nowhere to ring the guarantor gets an honest answer an
   c.session.close();
 });
 
-test("if the guarantor's phone can't be called, the loan request is withdrawn so a retry works (B7)", async () => {
+test("if the guarantor's phone can't be called, the loan request is withdrawn so a retry works", async () => {
   const telephony = new RecordingTelephony(true);
   const llm = new ScriptLlm([verify("1234"), { text: "Hi." }, loanStep, { text: "I couldn't reach Akinyi." }, loanStep, { text: "Still no luck." }]);
   const c = startCall({ llm, telephony, params: { memberId: "wanjiru" } });
@@ -118,7 +118,7 @@ function reminderRequest(said: string): Parameters<typeof decide>[0] {
   };
 }
 
-test("offline brain: 'Nitalipa Ijumaa hii' is a promise, not a payment (B3)", () => {
+test("offline brain: 'Nitalipa Ijumaa hii' is a promise, not a payment", () => {
   assert.equal(decide(reminderRequest("Nitalipa Ijumaa hii")).tool?.name, "record_promise");
   assert.equal(decide(reminderRequest("I'll pay on Friday")).tool?.name, "record_promise");
   assert.match(decide(reminderRequest("Nimeshalipa jana")).text, /namba ya muamala/);

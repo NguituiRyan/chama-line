@@ -111,6 +111,9 @@ const identifyMember: ToolSpec<z.ZodObject<{ pin: z.ZodString; name: z.ZodOption
       }
     }
     if (!target) return { verified: false, reason: "need_name", say: "Ask for their full name as registered in the chama." };
+    // A guarantor or reminder call carries the member it is for, and the PIN is checked against that
+    // member only (a name the caller gives is ignored above). So nobody else can pass this check on
+    // that call: someone else who answers gets "wrong_pin", like any wrong PIN.
     const member = ledger.member(target);
     const digits = normalisePin(pin);
     if (digits !== member.pin) {
@@ -122,9 +125,6 @@ const identifyMember: ToolSpec<z.ZodObject<{ pin: z.ZodString; name: z.ZodOption
         return { verified: false, reason: "locked", say: "Apologise, say the treasurer has been told, and end the call." };
       }
       return { verified: false, reason: "wrong_pin", attemptsLeft: left };
-    }
-    if (ctx.role !== "member" && ctx.expectedMemberId && member.id !== ctx.expectedMemberId) {
-      return { verified: false, reason: "wrong_person" };
     }
     ctx.verifiedMemberId = member.id;
     if (ctx.callerIdMemberId && ctx.callerIdMemberId !== member.id) {
@@ -376,12 +376,24 @@ const recordDecision: ToolSpec<z.ZodObject<{ decision: z.ZodEnum<{ accept: "acce
       return waiting ? `on their call, as soon as this call ends` : "the treasurer will let them know";
     };
     if (decision === "undecided") {
-      env.ledger.noticeToTreasurer(`${g.name} wants time to think about guaranteeing ${borrower.name}'s loan of ${amount}.${note ? ` Note: ${note}` : ""}`);
-      const informed = tellBorrower(
-        `${g.firstName} answered but wants time to think before guaranteeing the loan. The request stays open and the treasurer will follow up.${note ? ` ${g.firstName} said: ${note}` : ""}`,
-        `${g.firstName} wants time to think about guaranteeing your loan.`,
+      // Not a yes or a no, so the request is closed now (the rule is on Ledger.withdrawLoan): the borrower
+      // isn't left with a request nobody will answer, and can ask again once the guarantor has decided.
+      // Closing it here, not when the call ends, means the end-of-call report finds nothing left to close.
+      env.ledger.withdrawLoan(loan.id);
+      env.ledger.noticeToTreasurer(
+        `${g.name} wants time to think about guaranteeing ${borrower.name}'s loan of ${amount}, so the request was closed. ${borrower.firstName} can ask again once ${g.firstName} has decided.${note ? ` Note: ${note}` : ""}`,
       );
-      return { recorded: true, decision, borrowerInformed: informed, say: "Thank them, say goodbye and end the call." };
+      const informed = tellBorrower(
+        `${g.firstName} wants time to think before guaranteeing the loan, so the request is closed for now. You can ask again once ${g.firstName} has decided, or name another guarantor.${note ? ` ${g.firstName} said: ${note}` : ""}`,
+        `${g.firstName} wants time to think, so your loan request is closed for now. You can ask again once ${g.firstName} has decided.`,
+      );
+      return {
+        recorded: true,
+        decision,
+        requestClosed: true,
+        borrowerInformed: informed,
+        say: `Thank them, say ${borrower.firstName} can ask again once they have decided, then say goodbye and end the call.`,
+      };
     }
     env.ledger.guarantorDecision(loan.id, g.id, decision, note);
     env.ledger.noticeToTreasurer(

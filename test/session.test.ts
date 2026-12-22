@@ -229,6 +229,47 @@ test("a 'Call me' call to a visitor's mobile belongs to their page: its events c
   c.session.close();
 });
 
+test("a 'Call me' call on a real mobile is held by the server while phone 2 is in a call: words wait, keys are ignored, no nudge", async () => {
+  const llm = new ScriptLlm([{ text: "I'm here. Akinyi's call has just finished." }]);
+  // A real mobile (what /api/call-me places): the page can't hold its audio, so the server must.
+  const a = startCall({ llm, from: "+15551230000", params: { memberId: "wanjiru", greeting: "Hello Wanjiru." }, idle: { nudgeMs: 150, hangupMs: 150, msPerChar: 0 } });
+  // Phone 2 on the same page answers a guarantor call: newer than a's call.
+  const b = startCall({ llm: new ScriptLlm([]), books: a.books, params: { book: `page:${a.pageId}`, route: `sim:${a.pageId}`, role: "guarantor", memberId: "akinyi" } });
+  a.say("Hello? Is anyone there?");
+  a.keys("5");
+  await sleep(700);
+  assert.equal(llm.requests.length, 0, "no reply over the call on phone 2");
+  assert.ok(!a.transport.spoken().includes(LINES.stillThere!.en), "no silence nudge while held");
+  b.session.close();
+  await waitFor(() => llm.requests.length === 1, 3000, "answered once the hold is over");
+  const heard = llm.lastUserTexts(0).join("\n");
+  assert.match(heard, /on hold[^\]]*"Hello\? Is anyone there\?"/);
+  assert.doesNotMatch(heard, /keypad/, "the key pressed on hold was ignored");
+  await sleep(100);
+  assert.equal(llm.requests.length, 1);
+  a.session.close();
+  assert.equal(a.session.timersPending, 0);
+});
+
+test("words said on hold go out with the guarantor's news: one reply, not two", async () => {
+  const llm = new ScriptLlm([{ text: "Yes, I'm here. Good news: Akinyi accepted." }]);
+  const a = startCall({ llm, from: "+15551230000", params: { memberId: "wanjiru" } });
+  const b = startCall({ llm: new ScriptLlm([]), books: a.books, params: { book: `page:${a.pageId}`, route: `sim:${a.pageId}`, role: "guarantor", memberId: "akinyi" } });
+  a.say("Are you still there?");
+  await sleep(50);
+  // As in a real call: phone 2's call closes, then its news is passed to the borrower.
+  b.session.close();
+  a.session.injectEvent("Akinyi has just accepted to guarantee the loan.");
+  await waitFor(() => llm.requests.length === 1, 1000, "the news turn");
+  const heard = llm.lastUserTexts(0).join("\n");
+  assert.match(heard, /on hold[^\]]*"Are you still there\?"/);
+  assert.match(heard, /<system_event>Akinyi has just accepted/);
+  await sleep(1300); // longer than the hold check
+  assert.equal(llm.requests.length, 1, "the held words were not answered a second time");
+  a.session.close();
+  assert.equal(a.session.timersPending, 0);
+});
+
 test("news held for a chatty guarantor is delivered only once their call stops speaking", async () => {
   const llm = new ScriptLlm([{ text: "z".repeat(40) }]);
   // 40 characters at 20 ms each: about 1.1 s of speech, including the voice's start-up time.
@@ -353,7 +394,7 @@ test("three wrong PINs lock the call, and it ends even if the model forgets to h
   assert.equal(c.session.ctx.verifiedMemberId, undefined);
 });
 
-test("after a goodbye or a lock-out, the caller's words start no new turn (B8)", async () => {
+test("after a goodbye or a lock-out, the caller's words start no new turn", async () => {
   const llm = new ScriptLlm([{ text: "Goodbye, Wanjiru!", tools: [{ name: "end_call", input: { reason: "caller said bye" } }] }, { text: "" }, { text: "should never be asked" }]);
   const c = startCall({ llm, params: { memberId: "wanjiru" }, idle: { nudgeMs: 0, hangupMs: 0, msPerChar: 30 } });
   c.say("Thanks, bye");
@@ -419,6 +460,17 @@ test("caller ID says Wanjiru, the caller claims Akinyi with the wrong PIN: not v
   const llm = new ScriptLlm([verify("1234", "Akinyi"), { text: "That PIN doesn't match." }]);
   const c = startCall({ llm, from: "+254700000101", channel: "phone" });
   c.say("I'm Akinyi, 1 2 3 4");
+  await waitFor(() => llm.requests.length === 2, 1000, "checked");
+  assert.equal(c.session.ctx.verifiedMemberId, undefined);
+  assert.match(JSON.stringify(llm.requests[1]!.messages.at(-1)!.content), /wrong_pin/);
+  c.session.close();
+});
+
+test("on a guarantor call, only the member being called can pass the PIN check", async () => {
+  // Wanjiru answers Akinyi's phone and gives her own name and her own correct PIN.
+  const llm = new ScriptLlm([verify("1234", "Wanjiru"), { text: "Sorry, that PIN doesn't match." }]);
+  const c = startCall({ llm, params: { role: "guarantor", memberId: "akinyi", loanId: "loan_test" } });
+  c.say("This is Wanjiru, PIN 1 2 3 4");
   await waitFor(() => llm.requests.length === 2, 1000, "checked");
   assert.equal(c.session.ctx.verifiedMemberId, undefined);
   assert.match(JSON.stringify(llm.requests[1]!.messages.at(-1)!.content), /wrong_pin/);

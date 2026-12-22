@@ -425,28 +425,38 @@ export function createApp(deps: AppDeps): { server: Server; close: () => Promise
   };
 }
 
-/** Tell the borrower (or the treasurer) when an outbound call ended without an answer. */
+/**
+ * Tell the borrower (or the treasurer) when an outbound call ended without an answer.
+ * A guarantor call that ends with no yes or no closes the loan request (see Ledger.withdrawLoan),
+ * so the borrower can ask again; they hear one line saying so.
+ */
 function onOutcome(ledger: Ledger, params: Record<string, string>, outcome: CallOutcome) {
   if (params.role === "guarantor" && params.loanId) {
     let loan;
     try {
       loan = ledger.loan(params.loanId);
     } catch {
-      return;
+      return; // already closed (e.g. the guarantor wanted time to think)
     }
     if (loan.status !== "awaiting_guarantor") return; // the guarantor already answered
     const g = ledger.member(loan.guarantorId);
     const borrower = ledger.member(loan.memberId);
     const what =
       outcome === "completed"
-        ? `${g.firstName} hung up before giving an answer`
+        ? `${g.firstName}'s call ended without an answer`
         : outcome === "declined" || outcome === "busy"
           ? `${g.firstName} could not take the call right now`
-          : `${g.firstName} did not pick up`;
-    ledger.noticeToTreasurer(`${what} about ${borrower.firstName}'s loan request. The request stays open; please follow up.`);
+          : outcome === "no-answer"
+            ? `${g.firstName} did not pick up`
+            : `${g.firstName}'s phone could not be reached`;
+    ledger.withdrawLoan(loan.id);
+    ledger.noticeToTreasurer(`${what} about ${borrower.firstName}'s loan request, so the request was closed. ${borrower.firstName} can ask again.`);
     const watchers = registry.watching(loan.id);
-    for (const call of watchers) call.injectEvent(`${what}. The loan request is saved and the treasurer will follow up with ${g.firstName}.`);
-    if (!watchers.length) ledger.noticeToTreasurer(`Message for ${borrower.name} (by SMS in a real chama; not sent in this demo): we could not reach ${g.firstName} yet. Your loan request is saved.`);
+    for (const call of watchers) {
+      call.ctx.watchingLoans.delete(loan.id);
+      call.injectEvent(`${what}, so the loan request has been closed. You can try ${g.firstName} again, or name another guarantor.`);
+    }
+    if (!watchers.length) ledger.noticeToTreasurer(`Message for ${borrower.name} (by SMS in a real chama; not sent in this demo): ${what}, so your loan request was closed. You can ask again.`);
     return;
   }
   if (params.role === "reminder" && params.memberId && outcome !== "completed") {

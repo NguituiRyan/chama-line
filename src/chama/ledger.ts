@@ -428,7 +428,14 @@ export class Ledger {
     return loan;
   }
 
-  /** Removes a request that never reached its guarantor, so it can't block the member's next try. */
+  /**
+   * Closes a request that has no answer from its guarantor, so it can't block the member's next try
+   * ("already has a loan"). The rule: a request waits for its guarantor only while the guarantor's
+   * call is being placed, ringing or live. Only "accept" and "decline" are recorded on a request.
+   * Every other ending closes it: the call can't be placed; it isn't answered (no answer, declined,
+   * busy, failed); it ends without a yes or a no; or the guarantor wants time to think. The borrower
+   * is told it is closed and may ask again (src/app.ts onOutcome, src/agent/tools.ts).
+   */
   withdrawLoan(id: string) {
     const loan = this.loan(id);
     if (loan.status !== "awaiting_guarantor") throw new LedgerError("already_decided", `Loan is ${loan.status.replace(/_/g, " ")}`);

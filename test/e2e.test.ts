@@ -205,7 +205,84 @@ test("a guarantor who never picks up is reported back to the borrower", async ()
   await member.reply();
   const ring = await waitEvent("sim-incoming", (e) => e.pageId === "page-three");
   telephony.finishSim(ring.call.simCallId, "no-answer");
-  assert.match(await member.replyMatching(/^I've just heard back/), /Fatuma did not pick up/);
+  assert.match(await member.replyMatching(/^I've just heard back/), /Fatuma did not pick up, so the loan request has been closed/);
+  assert.equal(bookFor("page-three").activeLoan("grace"), undefined, "the unanswered request is closed, not left waiting");
+  member.ws.close();
+});
+
+const post = (path: string, body: unknown) =>
+  fetch(`${base.replace(/^ws/, "http")}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/** Wanjiru verifies and asks for 30,000 over 3 months with Akinyi as guarantor; returns the ring on phone 2. */
+async function wanjiruAsksAkinyi(member: Phone, pageId: string) {
+  member.send({ type: "setup", customParameters: { memberId: "wanjiru", route: `sim:${pageId}` } });
+  await member.reply();
+  member.say("my pin is 1 2 3 4");
+  await member.reply();
+  await member.reply();
+  member.say("I'd like a loan of 30,000 over 3 months");
+  await member.reply();
+  await member.reply();
+  member.say("Akinyi");
+  await member.reply();
+  assert.match(await member.reply(), /calling Akinyi right now/);
+  return waitEvent("sim-incoming", (e) => e.pageId === pageId);
+}
+
+test("a guarantor who presses Decline on the ring: the request is closed, the borrower is told once, and can try again", async () => {
+  const member = new Phone();
+  await member.open();
+  const ring = await wanjiruAsksAkinyi(member, "page-five");
+  const ledger = bookFor("page-five");
+  assert.equal(ledger.activeLoan("wanjiru")?.status, "awaiting_guarantor");
+
+  await post("/api/sim/decline", { simCallId: ring.call.simCallId });
+  const told = await member.replyMatching(/^I've just heard back/);
+  assert.match(told, /Akinyi could not take the call right now, so the loan request has been closed\. You can try Akinyi again, or name another guarantor\./);
+  assert.doesNotMatch(told, /saved|follow up/);
+  assert.equal(ledger.activeLoan("wanjiru"), undefined, "nothing left awaiting the guarantor");
+  assert.ok(ledger.notices.some((n) => /Akinyi could not take the call right now about Wanjiru's loan request, so the request was closed/.test(n.text)));
+
+  // Not "already has a loan": asking again rings Akinyi again.
+  member.say("Please try Akinyi again");
+  await member.reply();
+  assert.match(await member.reply(), /calling Akinyi right now/);
+  const again = await waitEvent("sim-incoming", (e) => e.pageId === "page-five" && e.call.simCallId !== ring.call.simCallId);
+  assert.equal(again.call.role, "guarantor");
+  assert.equal(ledger.activeLoan("wanjiru")?.status, "awaiting_guarantor");
+  telephony.finishSim(again.call.simCallId, "no-answer");
+  await member.replyMatching(/Akinyi did not pick up/);
+  member.ws.close();
+});
+
+test("a guarantor who wants time to think: the request is closed, and the borrower hears one line that says so", async () => {
+  const member = new Phone();
+  await member.open();
+  const ring = await wanjiruAsksAkinyi(member, "page-six");
+  const guarantor = new Phone();
+  await guarantor.open();
+  guarantor.send({ type: "setup", customParameters: { simCallId: ring.call.simCallId } });
+  assert.match(await guarantor.reply(), /Am I speaking with Akinyi/);
+  guarantor.say("yes it's me");
+  await guarantor.reply();
+  guarantor.say("2468");
+  await guarantor.reply();
+  await guarantor.reply();
+  assert.match(await guarantor.reply(), /Do you accept/);
+  guarantor.say("Let me think about it");
+  await guarantor.until((m) => m.type === "end");
+
+  const ledger = bookFor("page-six");
+  const told = await member.replyMatching(/wants time to think/);
+  assert.match(told, /Akinyi wants time to think before guaranteeing the loan, so the request is closed for now\. You can ask again once Akinyi has decided/);
+  assert.equal(ledger.activeLoan("wanjiru"), undefined, "the request is closed, so it can't block the next one");
+  assert.ok(ledger.notices.some((n) => /Akinyi \w+ wants time to think about guaranteeing Wanjiru \w+'s loan of 30,000 shillings, so the request was closed/.test(n.text)));
+  // The end of the guarantor's call adds nothing that contradicts it.
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(!ledger.notices.some((n) => /without an answer|did not pick up|could not take the call/.test(n.text)));
+  const allSaid = member.inbox.flatMap((m) => (m.type === "text" ? [m.token ?? ""] : [])).join("");
+  assert.equal(allSaid.match(/wants time to think/g)?.length, 1, "told once");
+  assert.doesNotMatch(allSaid, /without an answer/);
   member.ws.close();
 });
 
