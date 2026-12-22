@@ -1,0 +1,1 @@
+Twilio ConversationRelay carries the call. Claude streams each reply and calls tools on the chama's books, and the money rules live in code. For a loan, Twilio places a second call, and the guarantor's answer lands in the live call.
